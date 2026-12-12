@@ -25,3 +25,9 @@
 - **五个平台**：Windows、macOS、Linux、iOS、Android，同一份 Rust 代码、原生窗口，不套 WebView。
 
 构建与打包脚本在 `scripts/`，模块划分见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
+
+## 许可证
+
+MIT 协议，全文见 [`LICENSE`](LICENSE)。
+
+软件按「原样」提供，不附带任何明示或默示的担保。验证码密钥和备份由使用者自己保管，因忘记密码、丢失备份、误删账号或被他人取得设备而造成的损失由使用者自行承担。
