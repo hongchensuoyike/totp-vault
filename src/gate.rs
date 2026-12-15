@@ -256,9 +256,13 @@ mod platform {
         const POLL: Duration = Duration::from_millis(50);
 
         fn policy() -> LAPolicy {
-            // Biometrics only, never `DeviceOwnerAuthentication`: the PIN fallback that policy
-            // allows is the downgrade this app deliberately does not have.
-            LAPolicy::DeviceOwnerAuthenticationWithBiometrics
+            // The OS's own user verification: biometrics first, with the device
+            // passcode/password as the system-managed fallback. Biometrics-only returns
+            // `UserFallback` when the user picks the system's "Enter Passcode" option
+            // without showing a passcode sheet, and locks Face ID/Touch ID into a dead end.
+            // This is still the platform gate (like Windows Hello's PIN and Android's
+            // device credential), not an app password or app PIN.
+            LAPolicy::DeviceOwnerAuthentication
         }
 
         /// Map an `LAError` code to the framework's typed outcome. Lockout is not "no
@@ -283,7 +287,7 @@ mod platform {
             }
         }
 
-        /// True only when a fingerprint/face is enrolled and the sensor is usable right now.
+        /// True when the device has a usable owner credential: biometrics or a passcode/password.
         pub fn available() -> UserPresenceResult {
             // Headless tests must never depend on the machine's sensor or raise a system
             // prompt: the first-run tests bind the PIN path and would otherwise flip to

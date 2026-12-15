@@ -198,7 +198,9 @@ right.
   With no platform gate, opening is left to the keystore's own at-rest protection and
   the UI must say so; never invent a second secret or imply a verification that did not happen.
   The platform prompt is a presence check, not a cryptographic binding of `vault_key` — do not
-  claim one until per-platform key wrapping exists.
+  claim one until per-platform key wrapping exists. On Apple platforms the device's own
+  passcode/password fallback is part of that platform gate (as Windows Hello's PIN and Android's
+  device credential are); the app still invents no password or PIN of its own.
 - **A phone platform gate locks immediately.** On iOS/Android, a platform gate fixes the
   auto-lock policy to "immediately" and Settings hides the auto-lock row entirely: the vault
   locks when the window leaves the screen (the app goes to the background), not after an idle
@@ -412,8 +414,12 @@ do not, plus the evidence that they are true.
   `Cargo.toml`)
 - **LocalAuthentication's reply runs on a private framework queue.** `evaluatePolicy` never
   blocks and its completion is not tied to the app run loop, so a synchronous gate may wait
-  on a channel; use `DeviceOwnerAuthenticationWithBiometrics`, never
-  `DeviceOwnerAuthentication` (that variant adds the password downgrade). (`LAContext.h`)
+  on a channel; use `DeviceOwnerAuthentication`, not `DeviceOwnerAuthenticationWithBiometrics`:
+  the biometrics-only policy returns `UserFallback` when the user picks the system's
+  "Enter Passcode" option without ever showing a passcode sheet, and a Face ID/Touch ID lockout
+  leaves the gate stuck. The device-owner policy lets the OS fall back to the device passcode or
+  password after a biometric failure; that is still the platform gate, not an app PIN.
+  (`LAContext.h`, `src/gate.rs`)
 - **Bash 3.2 swallows a multibyte char after `$VAR`.** Writing `$NAME）` tries to expand a
   variable whose name includes the first byte of `）` and dies under `set -u`; use `${NAME}`
   before Chinese punctuation. (`scripts/编译为苹果电脑版本.command`)
