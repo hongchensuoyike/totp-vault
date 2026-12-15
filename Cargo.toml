@@ -168,10 +168,9 @@ windows-future = "0.3"
 # Cargo does not inherit [patch.crates-io] from dependencies; patch from the same sibling
 # checkout as `rune` (see the dependency comment above) so one tree carries everything.
 [patch.crates-io]
+wgpu = { path = "../rune/vendor/wgpu" }
 wgpu-hal = { path = "../rune/vendor/wgpu-hal" }
 naga = { path = "../rune/vendor/naga" }
-winit = { path = "../rune/vendor/winit" }
-sctk-adwaita = { path = "../rune/vendor/sctk-adwaita" }
 parley_engine = { path = "../rune/vendor/parley_engine" }
 
 # 依赖只产出「行号表」级别的调试信息（与 wallet/cms 一致）：
