@@ -18,7 +18,6 @@ APP_NAME="TOTP Vault"
 BUNDLE_ID="dev.totpvault.app"
 BUILD="$ROOT/scripts/编译为苹果手机版本.command"
 DIST_APP="$ROOT/dist/ios/$APP_NAME.app"
-PROFILE_CACHE="$ROOT/target/ios-install/embedded.mobileprovision"
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 DEVICE="${DEVICE:-}"
 BUILD_ARGS=()
@@ -69,10 +68,6 @@ command -v xcrun >/dev/null 2>&1 || die "未找到 xcrun，请先安装 Xcode。
 # 无论安装成功还是中途失败，都不把 .app 留在 dist/ios 里。
 # 成功后设备上只有一份；失败时也不会留下一个被 Spotlight 登记的构建产物。
 cleanup_ios_build() {
-    if [ -f "$DIST_APP/embedded.mobileprovision" ]; then
-        mkdir -p "$(dirname "$PROFILE_CACHE")"
-        cp "$DIST_APP/embedded.mobileprovision" "$PROFILE_CACHE" 2>/dev/null || true
-    fi
     if [ -x "$LSREG" ] && [ -d "$DIST_APP" ]; then
         "$LSREG" -u "$DIST_APP" >/dev/null 2>&1 || true
     fi
@@ -110,19 +105,6 @@ if [ "$RUN_CHECKS" -eq 1 ]; then
     cargo check --all-targets
     say "单元与 UI 测试 (cargo test --workspace)"
     cargo test --workspace
-fi
-
-# 本脚本安装完会删掉 dist/ios 里的 .app；如果标准位置已经没有可用 profile，
-# 用上一次缓存下来的那一份，避免下一次真机构建找不到签名材料。
-PROFILE_FOUND=0
-if ls "$HOME"/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision >/dev/null 2>&1; then
-    PROFILE_FOUND=1
-fi
-if ls "$HOME"/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/*.app/embedded.mobileprovision >/dev/null 2>&1; then
-    PROFILE_FOUND=1
-fi
-if [ -z "${IOS_PROFILE:-}" ] && [ "$PROFILE_FOUND" -eq 0 ] && [ -f "$PROFILE_CACHE" ]; then
-    export IOS_PROFILE="$PROFILE_CACHE"
 fi
 
 say "构建、签名并安装"

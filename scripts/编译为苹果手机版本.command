@@ -27,6 +27,9 @@ cd "$ROOT"
 APP_NAME="TOTP Vault"
 APP_EXE="totp-vault"
 BUNDLE_ID="dev.totpvault.app"
+TEAM="${IOS_TEAM:-359Z5X8WKY}"
+SIGN_DIR="$ROOT/target/ios-sign"
+CACHED_PROFILE="$SIGN_DIR/profile.mobileprovision"
 ICON="$ROOT/assets/icons/ios/Assets.xcassets"
 VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)"
 INSTALL=1
@@ -37,7 +40,73 @@ PROFILE=release
 CARGO_PROFILE_ARGS=(--release)
 
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+note() { printf '%s\n' "$*" >&2; }
 die() { printf '\n\033[1;31m错误: %s\033[0m\n' "$*" >&2; exit 1; }
+
+profile_app_id() {
+    security cms -D -i "$1" 2>/dev/null | plutil -extract Entitlements.application-identifier raw -o - - 2>/dev/null || true
+}
+
+profile_expiry() {
+    security cms -D -i "$1" 2>/dev/null | plutil -extract ExpirationDate raw -o - - 2>/dev/null || true
+}
+
+profile_ok() {
+    local path="$1" appid expiry exp_s now_s
+    [ -f "$path" ] || return 1
+    appid="$(profile_app_id "$path")"
+    [ "$appid" = "$TEAM.$BUNDLE_ID" ] || return 1
+    expiry="$(profile_expiry "$path")"
+    exp_s="$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$expiry" +%s 2>/dev/null)" || return 1
+    now_s="$(date +%s)"
+    # 提前一天续期，别在临近过期时安装
+    [ "$exp_s" -gt $((now_s + 86400)) ] || return 1
+    if [ -n "${UDID:-}" ]; then
+        security cms -D -i "$path" 2>/dev/null | plutil -extract ProvisionedDevices xml1 -o - - 2>/dev/null \
+            | grep -q "$UDID" || return 1
+    fi
+    return 0
+}
+
+mint_profile() {
+    local log="$SIGN_DIR/xcodebuild.log"
+    mkdir -p "$SIGN_DIR"
+    say "没有可用的描述文件，让 Xcode 为 $BUNDLE_ID 申请（免费团队 7 天有效）"
+    note "  如果弹出登录或钥匙串授权，请允许一次；之后每周由本脚本自动续期。"
+    xcodebuild -project "$ROOT/ios/Provision.xcodeproj" -target Provision \
+        -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+        -allowProvisioningUpdates \
+        SYMROOT="$SIGN_DIR/Build" OBJROOT="$SIGN_DIR/Obj" \
+        DEVELOPMENT_TEAM="$TEAM" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+        IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+        build >"$log" 2>&1 \
+        || { tail -n 25 "$log" >&2; die "Xcode 自动签名失败（完整日志：${log}）。"; }
+
+    local stub="$SIGN_DIR/Build/Release-iphoneos/Provision.app"
+    [ -f "$stub/embedded.mobileprovision" ] \
+        || die "Xcode 没有在构建产物里留下 embedded.mobileprovision（日志：${log}）。"
+
+    cp "$stub/embedded.mobileprovision" "$CACHED_PROFILE"
+    rm -rf "$stub" "$SIGN_DIR/Build" "$SIGN_DIR/Obj"
+
+    [ "$(profile_app_id "$CACHED_PROFILE")" = "$TEAM.$BUNDLE_ID" ] \
+        || die "Xcode 给的是别的 bundle id 的描述文件，删掉 $CACHED_PROFILE 后重试。"
+}
+
+ensure_profile() {
+    if [ -n "${IOS_PROFILE:-}" ] && [ -f "${IOS_PROFILE}" ]; then
+        MOBILEPROVISION="$IOS_PROFILE"
+    else
+        mkdir -p "$SIGN_DIR"
+        if profile_ok "$CACHED_PROFILE"; then
+            say "描述文件有效期至 $(profile_expiry "$CACHED_PROFILE")（${BUNDLE_ID}）"
+        else
+            mint_profile
+            say "新描述文件有效期至 $(profile_expiry "$CACHED_PROFILE")"
+        fi
+        MOBILEPROVISION="$CACHED_PROFILE"
+    fi
+}
 
 [ "$(uname -s)" = Darwin ] || die "iOS 只能在 macOS 上构建。"
 command -v xcodebuild >/dev/null 2>&1 || die "未安装 Xcode。"
@@ -79,6 +148,10 @@ rustup target list --installed 2>/dev/null | grep -qx "$RUST_TARGET" \
     || die "缺少 Rust 目标。执行: rustup target add ${RUST_TARGET}"
 [ -n "$VERSION" ] || die "无法从 Cargo.toml 读取版本号。"
 [ -d "$ICON" ] || die "缺少 iOS 图标: $ICON"
+
+if [ "$SIMULATOR" -eq 0 ] && [ "$UNSIGNED" -eq 0 ]; then
+    ensure_profile
+fi
 
 say "编译 $APP_NAME $VERSION ($RUST_TARGET, $PROFILE)"
 # Match the Info.plist/actool deployment target. Leaving Rust's default at iOS 10
@@ -247,16 +320,7 @@ else
     fi
     [ -n "$SIGN_ID" ] || die "没有可用的签名身份。"
 
-    MOBILEPROVISION="${IOS_PROFILE:-}"
-    if [ -z "$MOBILEPROVISION" ]; then
-        MOBILEPROVISION="$(ls -t "$HOME"/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision 2>/dev/null | head -n1 || true)"
-    fi
-    if [ -z "$MOBILEPROVISION" ]; then
-        MOBILEPROVISION="$(ls -t "$HOME"/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/*.app/embedded.mobileprovision 2>/dev/null | head -n1 || true)"
-    fi
-    if [ -z "$MOBILEPROVISION" ] && [ -n "$PREV_PROFILE" ] && [ -f "$PREV_PROFILE" ]; then
-        MOBILEPROVISION="$PREV_PROFILE"
-    fi
+    MOBILEPROVISION="${IOS_PROFILE:-$CACHED_PROFILE}"
     [ -n "$MOBILEPROVISION" ] && [ -f "$MOBILEPROVISION" ] || die "找不到 provisioning profile。设置 IOS_PROFILE=<path.mobileprovision>。"
     cp "$MOBILEPROVISION" "$APP/embedded.mobileprovision"
 
