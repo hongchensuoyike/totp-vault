@@ -1,9 +1,10 @@
 # . — agent rules
 
 A cross-platform Rune app (Windows, Linux, macOS, iOS, Android): plain Rust views, GPU-rendered,
-checked headlessly. The framework is the sibling Rune checkout `../rune`; **Finding Rune
-answers** below says which file answers what, so nobody explores twice. This file is about **this**
-app.
+checked headlessly. The framework is the sibling Rune checkout `../rune`, someone else's code
+updated continuously upstream; this app must stay in sync with it and **never modifies it** (see
+**Rune framework is read-only** below). **Finding Rune answers** below says which file answers
+what, so nobody explores twice. This file is about **this** app.
 `README.md` says what the app does, `ARCHITECTURE.md` maps the modules; keep both in sync with
 the code.
 
@@ -125,6 +126,26 @@ What makes a lookup fast:
 - `$R/scripts/app-audit .` scans this repo for startup and frame-budget pitfalls (heuristics;
   `--strict` exits 1 on a finding). Run it before claiming a perf win — it was clean at
   `72f3097` (2026-12-07); re-run it after a refresh.
+
+## Rune framework is read-only
+
+`../rune` belongs to upstream (someone else's framework, updated continuously) and this app
+must stay in sync with it. Never modify it for app work: no local commits, branches, patches,
+forks, vendored copies or app code in the checkout, and never leave it dirty — the refresh job
+only fast-forwards and skips a dirty tree. Never edit `~/.cargo/git/checkouts/` (a Cargo cache;
+a rev bump deletes it).
+
+When the framework looks wrong — a bug, a missing API, or a documented behaviour the code does
+not have — first bring `../rune` to the current upstream head (`git -C ../rune pull --ff-only`)
+and rerun the failing case; the five-hourly refresh may already carry the fix, so check
+`git -C ../rune log --oneline -5` before digging in.
+
+If the current upstream still reproduces it, solve it in this app's own code first: a workaround,
+feature gate or app-side implementation beats a framework edit, because any edit drifts from
+upstream and blocks the sync. Report the evidence (file, test, failing case) and the workaround
+to the user, and discuss whether to give feedback upstream. Rune does not take pull requests:
+at most, with the user's agreement, open an issue with the reproduction, the proposed API and
+the trade-offs, and give the user the link.
 
 ## Platforms
 
@@ -449,6 +470,12 @@ do not, plus the evidence that they are true.
 - **ureq 的"复用连接已死就重连重发"不覆盖带 body 的 POST。** `Unit::is_retryable` 只放行幂等方法（GET/PUT/…）+ 空 body，且 `connection_closed()` 只认 `ConnectionReset/Aborted`；D1 的 `/query` 是 POST+JSON，于是一条被边缘关掉的 keep-alive 直接以 `Socket is not connected (os error 57)`（macOS/iOS 的 ENOTCONN；Windows 是 10057）失败整轮。重发必须用空连接池的新 agent，共享池里下一把连接同样可能是死的。
   (`crates/d1/src/lib.rs` `connection_was_dead` / `UreqHttp::request`)
 
+- **`El::key` takes `IntoMemoKey`, not `Into<String>`.** A helper with an
+  `impl Into<String>` key parameter must bind `let key: String = key.into();` before
+  `.key(key)`; passing the generic straight through fails with
+  "`impl Into<String>: IntoMemoKey` is not satisfied". (`src/ui/settings/mod.rs`, verified at
+  upstream `65c9bae`)
+
 ## Pins
 
 - `rune`, `rune-kit` and every `[patch.crates-io]` entry are path dependencies on the sibling
@@ -471,6 +498,9 @@ do not, plus the evidence that they are true.
   warnings.
 - Never hand-edit `Cargo.lock`; a path change updates the Rune entries on the next cargo run.
   Never add private patches for Rune's forks.
+- A suspected framework bug is checked against the current `../rune` head first, then solved in
+  app code and discussed with the user per **Rune framework is read-only** — never by editing
+  `../rune`.
 - Web: match `wasm-bindgen-cli` to the locked `wasm-bindgen`.
 
 ## Git
@@ -479,7 +509,9 @@ do not, plus the evidence that they are true.
 
 ## Don't
 
-- Don't put app code in the Rune checkout, leave `../rune` dirty (the refresh job skips a dirty
-  tree), or patch Rune crates inside this repo.
+- Don't modify `../rune` in any way (commits, branches, patches, forks, vendored copies or app
+  code), leave `../rune` dirty (the refresh job skips a dirty tree), or patch Rune crates inside
+  this repo. A framework issue follows **Rune framework is read-only**: solve it in app code
+  first, report it, and discuss upstream feedback with the user.
 - Don't commit `target/`, snapshots, videos or logs unless a doc links to them.
 - Don't commit secrets, machine paths, session IDs or private links.
