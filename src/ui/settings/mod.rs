@@ -113,6 +113,7 @@ fn step_button<F>(
 where
     F: Fn(&mut State) + 'static,
 {
+    let key: String = key.into();
     row()
         .key(key)
         .role("button")
