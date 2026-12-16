@@ -3,7 +3,7 @@ use crate::keystore::{KeyStore, MemoryKeyStore};
 use std::sync::Arc;
 
 const RK: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUV";
-use rune::{Env, KeyEvent, Runtime};
+use rune::{Env, GesturePhase, KeyEvent, Runtime, WheelEvent};
 
 /// The record key of a built-in fixture account (its secret's digest).
 fn fixture_key(index: usize) -> String {
@@ -163,6 +163,50 @@ fn swipe_left(rt: &mut Runtime<State>, key: &str, travel: f32) {
     }
 }
 
+/// Sends one phased two-finger trackpad scroll: Began, two Moved deltas, then Ended. The
+/// deltas are split like AppKit's streaming trackpad reports, not one jump.
+fn trackpad_scroll(rt: &mut Runtime<State>, at: (f32, f32), dx: f32, dy: f32) {
+    let (px, py) = at;
+    let send = |rt: &mut Runtime<State>, phase: GesturePhase, dx: f32, dy: f32| {
+        rt.wheel_event(
+            WheelEvent::new(dx, dy)
+                .at(px, py)
+                .phase(phase)
+                .precise(true),
+        );
+        rt.frame(1.0 / 60.0);
+    };
+    // Clear the framework's 50 ms post-lift momentum bridge so this is a new finger
+    // gesture, not the prior gesture's momentum.
+    rt.frame(0.1);
+    send(rt, GesturePhase::Began, 0.0, 0.0);
+    send(rt, GesturePhase::Moved, dx * 0.4, dy * 0.4);
+    send(rt, GesturePhase::Moved, dx * 0.6, dy * 0.6);
+    send(rt, GesturePhase::Ended, 0.0, 0.0);
+    rt.settle_all();
+}
+
+/// Sends one phased trackpad coast after the fingers lifted. It must never trigger a swipe.
+fn trackpad_momentum(rt: &mut Runtime<State>, at: (f32, f32), dx: f32, dy: f32) {
+    let (px, py) = at;
+    let send = |rt: &mut Runtime<State>, phase: GesturePhase, dx: f32, dy: f32| {
+        rt.wheel_event(
+            WheelEvent::new(dx, dy)
+                .at(px, py)
+                .phase(phase)
+                .precise(true)
+                .momentum(true),
+        );
+        rt.frame(1.0 / 60.0);
+    };
+    rt.frame(0.1);
+    send(rt, GesturePhase::Began, 0.0, 0.0);
+    send(rt, GesturePhase::Moved, dx * 0.4, dy * 0.4);
+    send(rt, GesturePhase::Moved, dx * 0.6, dy * 0.6);
+    send(rt, GesturePhase::Ended, 0.0, 0.0);
+    rt.settle_all();
+}
+
 /// One QR PNG for the image-import tests. Exported through the app's own encoder, so the
 /// test also proves the decoded payload is what a real screenshot would carry.
 fn qr_png(uri: &str) -> Vec<u8> {
@@ -180,6 +224,7 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
 mod codes;
 mod entry;
 mod gate;
+mod gestures;
 mod layout;
 mod scan;
 mod scenes;

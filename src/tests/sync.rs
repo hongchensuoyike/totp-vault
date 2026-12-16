@@ -262,9 +262,11 @@ fn a_network_failure_retries_itself_and_keeps_the_raw_error_off_screen() {
     });
     state.net.sync = model::SyncState::Running;
     state.net.sync_latest.request((), |_| {
-        Err("network error: https://api.cloudflare.com/client/v4/accounts/a/query: \
+        Err(
+            "network error: https://api.cloudflare.com/client/v4/accounts/a/query: \
              Network Error: Socket is not connected (os error 57)"
-            .to_string())
+                .to_string(),
+        )
     });
     let mut r = rt(state);
     for _ in 0..60 {

@@ -85,6 +85,65 @@ fn dragging_the_transfer_symbol_pages_the_frames() {
     );
 }
 
+/// A trackpad two-finger swipe over a QR symbol pages it exactly like the sideways drag:
+/// short pulls wait, one phased gesture fires at most once, and coasting momentum is ignored.
+#[test]
+fn trackpad_swipe_on_the_transfer_symbol_pages_once() {
+    let mut state = State::with_fixtures();
+    scene_backup_qr_multi(&mut state);
+    let mut r = rt(state);
+    assert!(r.state.transfer.qr_frames.len() > 1);
+    let [x, y, w, h] = r.presented("backup/qr").expect("the symbol").0;
+    let at = (x + w / 2.0, y + h / 2.0);
+
+    trackpad_scroll(&mut r, at, -25.0, 0.0);
+    assert_eq!(
+        r.state.transfer.qr_index, 0,
+        "a short trackpad pull stays below the drag threshold"
+    );
+
+    trackpad_scroll(&mut r, at, -90.0, 0.0);
+    assert_eq!(
+        r.state.transfer.qr_index, 1,
+        "a leftward trackpad swipe turns forward"
+    );
+
+    trackpad_momentum(&mut r, at, -140.0, 0.0);
+    assert_eq!(
+        r.state.transfer.qr_index, 1,
+        "post-lift momentum does not turn another frame"
+    );
+
+    trackpad_scroll(&mut r, at, 90.0, 0.0);
+    assert_eq!(
+        r.state.transfer.qr_index, 0,
+        "a rightward trackpad swipe turns back"
+    );
+
+    // Several Moved deltas past the threshold in one phased gesture still fire only once:
+    // with two frames a second firing would wrap the index back to 0.
+    r.frame(0.1);
+    let send = |r: &mut Runtime<State>, phase: GesturePhase, dx: f32| {
+        r.wheel_event(
+            WheelEvent::new(dx, 0.0)
+                .at(at.0, at.1)
+                .phase(phase)
+                .precise(true),
+        );
+        r.frame(1.0 / 60.0);
+    };
+    send(&mut r, GesturePhase::Began, 0.0);
+    send(&mut r, GesturePhase::Moved, -60.0);
+    send(&mut r, GesturePhase::Moved, -60.0);
+    send(&mut r, GesturePhase::Moved, -60.0);
+    send(&mut r, GesturePhase::Ended, 0.0);
+    r.settle_all();
+    assert_eq!(
+        r.state.transfer.qr_index, 1,
+        "one phased gesture fires a single page turn"
+    );
+}
+
 /// The symbol owns only the horizontal axis: a vertical finger pans the page, and its
 /// release must not turn the symbol.
 #[test]

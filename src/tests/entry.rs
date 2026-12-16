@@ -51,11 +51,14 @@ fn clipboard_image_fills_the_add_form() {
     r.use_clipboard(&board);
     tap(&mut r, "nav/add");
     tap(&mut r, "add/from-clipboard");
-    for _ in 0..120 {
+    for _ in 0..600 {
         r.frame(1.0 / 60.0);
         if !r.state.add.secret.text.is_empty() {
             break;
         }
+        // The decode runs on Rune's shared task pool; yield so headless frames do not spin
+        // past the worker before it lands.
+        std::thread::yield_now();
     }
     assert_eq!(r.state.screen, Screen::Add);
     assert_eq!(r.state.add.name.text, "alice@example.com");
@@ -95,11 +98,12 @@ fn picked_image_file_fills_the_add_form() {
         qr_png(IMAGE_URI),
     )))
     .unwrap();
-    for _ in 0..120 {
+    for _ in 0..600 {
         r.frame(1.0 / 60.0);
         if !r.state.add.secret.text.is_empty() {
             break;
         }
+        std::thread::yield_now();
     }
     assert_eq!(r.state.add.name.text, "alice@example.com");
     assert_eq!(r.state.add.secret.text, "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");

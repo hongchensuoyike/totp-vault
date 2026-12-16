@@ -172,6 +172,69 @@ fn swiping_a_card_reveals_edit_and_it_opens_the_editor() {
     );
 }
 
+/// Two fingers on a trackpad report a horizontal wheel gesture instead of a drag: the card
+/// opens and closes with the same thresholds as the touch swipe, while short pulls and
+/// post-lift momentum never move it.
+#[test]
+fn trackpad_swipe_on_a_card_reveals_and_closes_it() {
+    let key = fixture_key(0);
+    let card = format!("code/{key}");
+    let mut r = rt(State::with_fixtures());
+    r.settle_all();
+    let [x, y, w, h] = r.presented(&card).expect("the first card").0;
+    let at = (x + w / 2.0, y + h / 2.0);
+
+    trackpad_scroll(&mut r, at, -140.0, 0.0);
+    let open = r
+        .state
+        .swipe
+        .clone()
+        .expect("a trackpad swipe opens the card");
+    assert_eq!(open.key, key);
+    assert_eq!(open.at, -model::Swipe::REVEAL);
+
+    trackpad_scroll(&mut r, at, 140.0, 0.0);
+    assert!(
+        r.state.swipe.is_none(),
+        "a rightward trackpad swipe closes it"
+    );
+
+    trackpad_scroll(&mut r, at, -50.0, 0.0);
+    assert!(
+        r.state.swipe.is_none(),
+        "a short trackpad pull stays below the touch swipe threshold"
+    );
+
+    trackpad_momentum(&mut r, at, -140.0, 0.0);
+    assert!(
+        r.state.swipe.is_none(),
+        "post-lift momentum must not open the card"
+    );
+}
+
+/// A mostly vertical trackpad gesture over a card must decline so the list scrolls; it may
+/// never be mistaken for the card's horizontal swipe.
+#[test]
+fn vertical_trackpad_scroll_on_a_card_scrolls_the_list() {
+    let card = format!("code/{}", fixture_key(0));
+    let mut r = rt(State::with_fixtures());
+    r.set_viewport((PHONE_W, 320.0), 2.0);
+    settle(&mut r);
+    let [x, y, w, h] = r.presented(&card).expect("the first card").0;
+    let before = y;
+
+    trackpad_scroll(&mut r, (x + w / 2.0, y + h / 2.0), 0.0, -120.0);
+
+    assert_eq!(r.state.screen, Screen::Codes);
+    assert!(r.state.swipe.is_none(), "a vertical scroll swipes nothing");
+    assert!(r.state.selected_key.is_none(), "and it presses no card");
+    let after = r.presented(&card).expect("still in the list").0[1];
+    assert!(
+        after < before - 20.0,
+        "a vertical trackpad scroll still moves the list ({before} -> {after})"
+    );
+}
+
 #[test]
 fn a_short_swipe_springs_back_and_a_tap_closes_the_open_card() {
     let card = format!("code/{}", fixture_key(0));

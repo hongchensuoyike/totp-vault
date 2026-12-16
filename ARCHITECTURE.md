@@ -4,9 +4,9 @@
 src/main.rs      桌面入口：单实例 claim（headless 除外）→ totp_vault::start()
 src/lib.rs       AppSpec、poll/on_key/焦点回调、Runtime 装配；模块树与审计过的 unsafe 岛屿
 src/scenes.rs    命名无头状态：快照与测试共用的夹具
-src/tests/       按领域拆分的 Runtime 测试（codes / entry / gate / layout / scan / scenes / sync / transfer / trash）
+src/tests/       按领域拆分的 Runtime 测试（codes / entry / gate / gestures / layout / scan / scenes / sync / transfer / trash）
 src/view.rs      纯 view(s, cx) -> El，浮层（回收站确认、URI、删凭据）
-src/ui/mod.rs    共享绘制：外壳、卡片、按钮、输入框、浮层与字号
+src/ui/mod.rs    共享绘制：外壳、卡片、按钮、输入框、浮层、字号与页面滑动/触摸板识别
 src/ui/codes/    验证码列表、添加/编辑、回收站、底部导航（list / add / trash / nav）
 src/ui/settings/ 设置页与它的子页：设置、云同步、账号转移、导入、关于（page / cloud / backup / transfer / about）
 src/ui/session.rs 首次运行开始页与打开门禁页

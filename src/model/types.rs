@@ -390,8 +390,11 @@ impl Swipe {
     /// How far a card slides to sit fully open: the width of both revealed buttons.
     pub const REVEAL: f32 = Self::BUTTON * 2.0;
 
+    /// Threshold past which a swipe opens or closes the card, shared by touch and trackpad.
+    pub const OPEN_AT: f32 = Self::REVEAL * 0.5;
+
     pub fn is_open(&self) -> bool {
-        self.at < -Self::REVEAL * 0.5
+        self.at < -Self::OPEN_AT
     }
 }
 
@@ -404,6 +407,42 @@ pub struct QrDrag {
     pub key: &'static str,
     /// Horizontal travel from the press, in points; 0 when centred.
     pub dx: f32,
+}
+
+/// A two-finger trackpad scroll read as a page swipe. Touch drags reach the page swipes
+/// through their drag/gesture handlers; a trackpad reports the same two-finger movement as
+/// wheel deltas, so these fields carry the travel of one gesture between events.
+#[derive(Default)]
+pub struct TrackpadSwipe {
+    /// Accumulated horizontal travel in points, positive right.
+    pub dx: f32,
+    /// Accumulated downward travel in points, positive down.
+    pub dy: f32,
+    /// The axis the gesture decided on after its opening motion.
+    pub axis: SwipeAxis,
+    /// True between a phased gesture's start and end.
+    pub phased: bool,
+    /// This gesture already triggered its action, so it cannot fire a second time.
+    pub fired: bool,
+    /// Clock time of the last delta, so a paused unphased wheel run starts over.
+    pub at: f64,
+}
+
+/// The axis a trackpad page swipe latched onto.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SwipeAxis {
+    #[default]
+    None,
+    Horizontal,
+    Vertical,
+    /// The opening motion belongs to the scroll view; the rest of this gesture stays declined.
+    Ignored,
+}
+
+impl TrackpadSwipe {
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
 }
 
 /// Decrypt the payload a tombstone retains for its restore window.

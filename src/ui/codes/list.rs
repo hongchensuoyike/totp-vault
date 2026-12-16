@@ -141,6 +141,7 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
 
     let id_press = e.key.clone();
     let id_drag = e.key.clone();
+    let id_wheel = e.key.clone();
     let id_edit = e.key.clone();
     let id_delete = e.key.clone();
     let id_menu = e.key.clone();
@@ -203,11 +204,19 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
                 }
                 rune::Phase::Up => {
                     let at = if d.cancelled() { 0.0 } else { d.data + d.dx };
-                    s.swipe = (at < -Swipe::REVEAL * 0.5).then(|| Swipe {
-                        key: id_drag.clone(),
-                        at: -Swipe::REVEAL,
-                    });
+                    settle_card_swipe(s, &id_drag, at);
                 }
+            },
+        )
+        // A two-finger trackpad swipe reports a wheel gesture rather than a drag: same card
+        // action as the finger swipe, while a mostly vertical wheel declines and scrolls.
+        .on_wheel(
+            move |s: &mut State, ev: rune::WheelEvent, tx: &mut rune::Tx| {
+                ui::wheel_page_swipe(s, tx, ev, false, Swipe::OPEN_AT, |s, _tx, way| match way {
+                    ui::PageSwipe::Left => settle_card_swipe(s, &id_wheel, -Swipe::REVEAL),
+                    ui::PageSwipe::Right => settle_card_swipe(s, &id_wheel, 0.0),
+                    ui::PageSwipe::Down => {}
+                })
             },
         )
         .child(
@@ -338,6 +347,20 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
         .clip_rounded(k.radius.md)
         .child(strip)
         .child(card.offset(at, 0.0))
+}
+
+/// Ends a card swipe at `at` points open (0 closed, negative open): past the threshold the
+/// actions stay revealed, otherwise the row springs shut. Touch and trackpad both land here.
+fn settle_card_swipe(s: &mut State, key: &str, at: f32) {
+    if at < -Swipe::OPEN_AT {
+        s.menu_key = None;
+        s.swipe = Some(Swipe {
+            key: key.to_string(),
+            at: -Swipe::REVEAL,
+        });
+    } else {
+        s.swipe = None;
+    }
 }
 
 fn menu_action<F>(t: &AppTheme, key: &str, label: &str, on: F) -> El

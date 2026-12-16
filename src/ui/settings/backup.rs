@@ -108,6 +108,27 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
     )
 }
 
+/// How far a sideways drag or two-finger trackpad swipe must travel to turn the QR symbol.
+const QR_SWIPE_PT: f32 = 40.0;
+
+/// Ends a sideways QR gesture: left turns forward, right turns back. Touch drags and
+/// trackpad wheel swipes share this action.
+fn settle_qr_swipe(s: &mut State, key: &'static str, dx: f32) {
+    if dx <= -QR_SWIPE_PT {
+        match key {
+            "backup/qr" => s.step_transfer_qr(1),
+            "backup/google-qr" => s.step_google_export_qr(1),
+            _ => {}
+        }
+    } else if dx >= QR_SWIPE_PT {
+        match key {
+            "backup/qr" => s.step_transfer_qr(-1),
+            "backup/google-qr" => s.step_google_export_qr(-1),
+            _ => {}
+        }
+    }
+}
+
 /// The same-app transfer: one plaintext symbol per batch, paged by hand because the
 /// other device captures each frame as a screenshot. Auto-rotation would make that
 /// capture a reflex test.
@@ -159,15 +180,19 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
                             }
                             Phase::Up => {
                                 let dx = if d.cancelled() { 0.0 } else { d.data + d.dx };
-                                if dx <= -40.0 {
-                                    s.step_transfer_qr(1);
-                                } else if dx >= 40.0 {
-                                    s.step_transfer_qr(-1);
-                                }
+                                settle_qr_swipe(s, "backup/qr", dx);
                                 s.transfer.qr_drag = None;
                             }
                         },
-                    ),
+                    )
+                    .on_wheel(|s: &mut State, ev: rune::WheelEvent, tx: &mut rune::Tx| {
+                        ui::wheel_page_swipe(s, tx, ev, false, QR_SWIPE_PT, |s, _tx, way| match way
+                        {
+                            ui::PageSwipe::Left => settle_qr_swipe(s, "backup/qr", -QR_SWIPE_PT),
+                            ui::PageSwipe::Right => settle_qr_swipe(s, "backup/qr", QR_SWIPE_PT),
+                            ui::PageSwipe::Down => {}
+                        })
+                    }),
             ),
         );
     if s.transfer.qr_frames.len() > 1 {
@@ -245,15 +270,23 @@ fn google_card(s: &State, t: &AppTheme) -> El {
                             }
                             Phase::Up => {
                                 let dx = if d.cancelled() { 0.0 } else { d.data + d.dx };
-                                if dx <= -40.0 {
-                                    s.step_google_export_qr(1);
-                                } else if dx >= 40.0 {
-                                    s.step_google_export_qr(-1);
-                                }
+                                settle_qr_swipe(s, "backup/google-qr", dx);
                                 s.transfer.qr_drag = None;
                             }
                         },
-                    ),
+                    )
+                    .on_wheel(|s: &mut State, ev: rune::WheelEvent, tx: &mut rune::Tx| {
+                        ui::wheel_page_swipe(s, tx, ev, false, QR_SWIPE_PT, |s, _tx, way| match way
+                        {
+                            ui::PageSwipe::Left => {
+                                settle_qr_swipe(s, "backup/google-qr", -QR_SWIPE_PT)
+                            }
+                            ui::PageSwipe::Right => {
+                                settle_qr_swipe(s, "backup/google-qr", QR_SWIPE_PT)
+                            }
+                            ui::PageSwipe::Down => {}
+                        })
+                    }),
             ),
         );
     if s.transfer.google_export.batches.len() > 1 {

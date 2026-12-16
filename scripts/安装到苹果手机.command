@@ -79,7 +79,7 @@ cleanup_ios_build() {
 
 if [ -z "$DEVICE" ]; then
     DEVICE="$(xcrun devicectl list devices \
-        --columns identifier --columns reality --hide-default-columns 2>/dev/null \
+        --columns identifier --columns Fidelity --hide-default-columns 2>/dev/null \
         | awk '$NF == "physical" { print $1; exit }')"
 fi
 [ -n "$DEVICE" ] || die "没有找到已配对的 iPhone。用 --device <UDID> 指定，或先在 Xcode 里配对并信任这台设备。"

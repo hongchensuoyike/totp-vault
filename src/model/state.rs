@@ -172,6 +172,8 @@ pub struct State {
     pub menu_key: Option<String>,
     /// The card swiped left to show its delete button: which one and how far it sits open.
     pub swipe: Option<Swipe>,
+    /// The travel of the current trackpad two-finger swipe, shared by every swipe region.
+    pub trackpad: TrackpadSwipe,
     pub confirm_purge: Option<String>,
     pub confirm_remove_cred: bool,
     pub confirm_cloud_empty: bool,
@@ -324,6 +326,7 @@ impl State {
             selected_key: None,
             menu_key: None,
             swipe: None,
+            trackpad: TrackpadSwipe::default(),
             confirm_purge: None,
             confirm_remove_cred: false,
             confirm_cloud_empty: false,

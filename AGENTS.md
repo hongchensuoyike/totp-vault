@@ -177,6 +177,11 @@ targets. Desktop is not the default assumption.
 - Spacing is `metrics::n(steps)`, a 2 pt grid: `metrics::UNIT` rescales every gap, `metrics::PAD`
   is the page inset and `ui::BODY_GAP` the gap between sections. No raw point gap or padding;
   widths, heights and radii stay in points.
+- Every sideways/downward swipe implemented with `on_drag` or the gesture arena also gets an
+  `.on_wheel` handler on the same `El` via `ui::wheel_page_swipe`, so a two-finger trackpad
+  swipe takes the same action. The recogniser ignores `momentum`/`touch`, declines vertical
+  wheel so scrolling is unchanged, and keeps its cross-event travel in `State::trackpad`
+  (`TrackpadSwipe`), never in a closure.
 
 ## Hard rules for this app
 
@@ -481,6 +486,15 @@ do not, plus the evidence that they are true.
   `.key(key)`; passing the generic straight through fails with
   "`impl Into<String>: IntoMemoKey` is not satisfied". (`src/ui/settings/mod.rs`, verified at
   upstream `65c9bae`)
+- **A trackpad two-finger swipe arrives as a phased `WheelEvent`, not a `Drag`.** Phased
+  events reset on `Began` and pick one axis from their first non-zero delta; returning false
+  on a vertical opening lets the native scroll view own the rest of the gesture. Momentum
+  (`ev.momentum`) and touchscreen pan copies (`ev.touch`) must be ignored by the wheel
+  recogniser because the touch drag/gesture handlers already own those. A handler that takes a
+  gesture keeps receiving it until `Ended`, so `TrackpadSwipe::fired` stops a second page
+  turn. Headless tests need a `frame(0.1)` gap between simulated gestures: Rune bridges a
+  fresh gesture within ~50 ms of the last lift into `momentum = true`. (`src/ui/mod.rs`,
+  `src/model/types.rs`, `../rune/crates/rune/src/runtime/input/gesture/wheel.rs`)
 
 ## Pins
 
