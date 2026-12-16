@@ -136,7 +136,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
         ));
         // Desktop only: phones have no other display to capture, so the option is hidden
         // there. The handler accepts both a single-account URI and a Google migration code.
-        if crate::screen::supported() {
+        if crate::model::screen_scan_supported() {
             import = import.child(ui::secondary_tx(
                 t,
                 Some(icons::screen(18.0, t.muted)),

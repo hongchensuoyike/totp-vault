@@ -41,11 +41,11 @@ fn hero(t: &AppTheme, title: &'static str) -> El {
 /// the probe has not answered, the gate refuses, or there is no gate at all.
 fn status_note(s: &State) -> Option<&'static str> {
     if s.gate_probe_pending() {
-        Some(crate::gate::CHECKING)
+        Some(crate::model::CHECKING)
     } else if let Some(reason) = s.gate_refused() {
         Some(reason)
     } else if !s.platform_gate_available() {
-        Some(crate::gate::NO_PLATFORM)
+        Some(crate::model::NO_PLATFORM)
     } else {
         None
     }
@@ -107,7 +107,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
         }
     }
     let label = if available || s.gate_refused().is_some() {
-        i18n::t(crate::gate::USE)
+        i18n::t(crate::model::USE)
     } else {
         i18n::t("gate.unlock")
     };

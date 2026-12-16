@@ -5,127 +5,25 @@
 
 // Deny, not forbid: five audited islands opt in to `unsafe` with `#[allow(unsafe_code)]` —
 // `android_jni` (the `JavaVM`/`Application` handles only `JNI_OnLoad` provides), `ios_host`
-// (UIKit scene lifecycle), the iOS AVFoundation camera bridge in `camera`, the
-// LocalAuthentication calls in `gate::platform::apple`, and the COM apartment setup in
-// `gate::platform::windows_hello`. Every other module is safe code.
+// (UIKit scene lifecycle), the iOS AVFoundation camera bridge in `engine::camera::platform::ios`,
+// the LocalAuthentication calls in `engine::gate::platform::apple`, and the COM apartment
+// setup in `engine::gate::platform::windows`. Every other module is safe code.
 #![deny(unsafe_code)]
 
-#[cfg(target_os = "android")]
-#[doc(hidden)]
-pub mod android_jni;
-mod camera;
-mod cloud;
-mod diag;
-mod gate;
-mod i18n;
 #[cfg(target_os = "ios")]
 mod ios_host;
-mod keystore;
-mod model;
-mod prefs;
-mod scenes;
-mod screen;
+mod i18n;
+mod engine;
 mod theme;
 mod ui;
 mod view;
 
-use rune::{App, AppSpec, Key, KeyEvent, Tx, WindowOptions};
+pub(crate) use engine::model;
 
-use model::{Screen, State, PHONE_H, PHONE_W, TITLEBAR_H, WINDOW_H_MAX, WINDOW_H_MIN};
-use scenes::*;
+use rune::{App, AppSpec, Tx, WindowOptions};
 
-fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
-    let gate = s.take_gate_verdict(tx);
-    let probe = s.take_gate_probe(tx);
-    let import = s.take_import_result(tx);
-    let sync = s.take_sync_result(tx);
-    let scan = s.take_scan_result(tx);
-    let image = s.take_add_image_result(tx);
-    let started = s.poll_scan_started();
-    let ticked = s.tick(clock, tx);
-    // Android hands the prompt to Rune's presence API after this frame's work, so a
-    // prompt requested by the idle lock, a button or the probe is sent exactly once.
-    let _ = s.issue_gate_prompt(tx);
-    gate || probe || import || sync || scan || image || started || ticked
-}
-
-/// returning to the window is a sync trigger, throttled inside the model so
-/// alt-tabbing never turns into a request loop. Focus loss is ignored. On a
-/// phone that locked on the way out, the same focus gain re-asks the biometric
-/// gate: the app is active by then, so the system prompt can open.
-fn on_focus(s: &mut State, focused: bool, tx: &mut Tx) {
-    // The idle auto-lock reads this to decide whether it may raise the OS
-    // prompt now or must wait for the next focus gain.
-    s.gate.window_focused = focused;
-    if !focused {
-        return;
-    }
-    let mut changed = false;
-    if s.resume_gate_unlock() {
-        tx.instant();
-        changed = true;
-    }
-    if s.sync_after_focus(tx.clock()) {
-        tx.instant();
-        changed = true;
-    }
-    if changed {
-        // This update came from the focus callback, not from a display-link tick.
-        // On iOS the link rests between frames, so the commit above would sit
-        // undrawn until the next touch (a successful Face ID unlock appeared to
-        // need a tap before it showed the codes). Wake the host so it starts the
-        // link and presents the frame this callback just built.
-        if let Some(window) = &s.window {
-            window.wake();
-        }
-    }
-}
-
-/// A phone with a biometric gate locks the moment its window leaves the screen.
-/// On iOS and Android that is the app going to the background; desktop windows
-/// keep their idle timer because `requires_immediate_lock` is mobile-only.
-fn on_visibility(s: &mut State, visible: bool, tx: &mut Tx) {
-    if !visible && s.lock_on_leaving_foreground(tx.clock()) {
-        tx.instant();
-    }
-}
-
-fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    match &ev.key {
-        Key::Escape => {
-            if s.menu_key.is_some() {
-                s.menu_key = None;
-            } else if !s.search.text.is_empty() && s.screen == Screen::Codes {
-                s.search = rune::TextEdit::new("");
-            } else if s.confirm_purge.is_some() {
-                s.confirm_purge = None;
-            } else if s.screen != Screen::Codes && s.screen != Screen::Unlock {
-                s.back();
-            } else {
-                return false;
-            }
-            true
-        }
-        Key::Text(t) if t == "/" && s.screen == Screen::Codes => {
-            tx.focus("codes/search-input", true);
-            true
-        }
-        Key::Left | Key::Right
-            if s.screen == Screen::Backup
-                && (s.transfer.qr_frames.len() > 1
-                    || s.transfer.google_export.batches.len() > 1) =>
-        {
-            let dir = if matches!(ev.key, Key::Left) { -1 } else { 1 };
-            if s.transfer.qr_frames.len() > 1 {
-                s.step_transfer_qr(dir);
-            } else {
-                s.step_google_export_qr(dir);
-            }
-            true
-        }
-        _ => false,
-    }
-}
+use crate::engine::{gate_parent_handle, on_focus, on_key, on_visibility, poll, SCENES};
+use crate::model::{State, PHONE_H, PHONE_W, TITLEBAR_H, WINDOW_H_MAX, WINDOW_H_MIN};
 
 /// The app entry point. The desktop binary calls it from `main`; on Android the Rune host
 /// calls it from `JNI_OnLoad` once `RuneView` exists (see `rune::android_main!` below).
@@ -161,12 +59,7 @@ fn app() -> App<State> {
             // embedded face so Windows and other hosts never depend on a system font.
             rune::text::set_script_fonts([(b"Deva", "Noto Sans Devanagari")]);
             // Every off-thread job wakes the window once when its answer lands.
-            s.net.import_latest.set_waker(waker.clone());
-            s.net.sync_latest.set_waker(waker.clone());
-            s.add_image_latest.set_waker(waker.clone());
-            s.gate.verdict.set_waker(waker.clone());
-            s.gate.probe.set_waker(waker.clone());
-            s.scan.latest.set_waker(waker);
+            s.attach_wakers(waker);
         }),
         ..AppSpec::new(
             "TOTP Vault",
@@ -181,11 +74,7 @@ fn app() -> App<State> {
         // one. The window is height-resizable, so Rune's frame offers maximize as well; the
         // fixed width in WindowOptions caps what that can do on the horizontal axis.
         .titlebar(rune::Titlebar::new(TITLEBAR_H))
-        .on_close(|s: &mut State, _tx: &mut Tx| {
-            s.stop_scan();
-            // Break the state -> window -> state cycle the screen scan needs while it runs.
-            s.window = None;
-        })
+        .on_close(|s: &mut State, _tx: &mut Tx| s.window_closed())
         .on_focus(on_focus)
         .on_visibility(on_visibility)
         // The phone's width stays fixed; the window height belongs to the user. The same
@@ -204,17 +93,11 @@ fn app() -> App<State> {
     app.on_ready(move |window| {
         // Windows Hello needs the app window as the prompt's owner; without it the system
         // sheet can open behind the app, which reads as "frozen". Other targets ignore it.
-        let parent = crate::gate::parent_handle(window);
+        let parent = gate_parent_handle(window);
         let handle = handle.clone();
         let window_handle = handle.clone();
         handle.update(move |s, tx| {
-            s.camera_allowed = true; // only the live window may open a real camera
-            s.screen_allowed = true; // ...and take a full-screen shot for a QR scan
-            s.window = Some(window_handle.clone());
-            s.gate.parent = parent;
-            s.save_prefs(); // persist a freshly generated sync device id
-            s.start_gate_probe(); // off-thread; views never ask the platform themselves
-            s.try_gate_unlock();
+            s.attach_live_window(window_handle.clone(), parent);
             tx.instant();
         });
         // Rune's first frame is on screen; reveal it.
@@ -237,6 +120,3 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/NotoSansCJKsc-Regular.otf"),
     include_bytes!("../assets/NotoSansDevanagari-Regular.ttf"),
 ];
-
-#[cfg(test)]
-mod tests;

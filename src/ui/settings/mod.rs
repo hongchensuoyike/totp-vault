@@ -140,7 +140,7 @@ fn trash_count_text(n: usize) -> Option<String> {
 }
 
 fn lock_labels() -> Vec<String> {
-    crate::prefs::AUTO_LOCK_CHOICES
+    crate::model::AUTO_LOCK_CHOICES
         .iter()
         .map(|&min| {
             if min == 0 {
@@ -153,7 +153,7 @@ fn lock_labels() -> Vec<String> {
 }
 
 fn lock_label(min: u32, labels: &[String]) -> String {
-    let index = crate::prefs::AUTO_LOCK_CHOICES
+    let index = crate::model::AUTO_LOCK_CHOICES
         .iter()
         .position(|&m| m == min)
         .unwrap_or(2);

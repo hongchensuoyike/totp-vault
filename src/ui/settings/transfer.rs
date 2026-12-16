@@ -82,18 +82,10 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
         "google/import",
         ready,
         |s: &mut State, tx: &mut rune::Tx| {
-            let n = s.import_google_accounts();
-            if n == 0 {
-                s.transfer.google_import.error = Some("google.invalid");
-                return;
+            if let Some(n) = s.confirm_google_import() {
+                s.show_toast(i18n::plural!("google.done", n), tx.clock());
+                s.go(Screen::Codes);
             }
-            if let Err(e) = s.persist() {
-                crate::diag::error("google/import", &e);
-                s.transfer.google_import.error = Some("google.failed");
-                return;
-            }
-            s.show_toast(i18n::plural!("google.done", n), tx.clock());
-            s.go(Screen::Codes);
         },
     )];
     ui::screen(
@@ -187,18 +179,10 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
         "transfer/import",
         ready,
         |s: &mut State, tx: &mut rune::Tx| {
-            let n = s.import_transfer_accounts();
-            if n == 0 {
-                s.transfer.import.error = Some("transfer.invalid");
-                return;
+            if let Some(n) = s.confirm_transfer_import() {
+                s.show_toast(i18n::plural!("transfer.done", n), tx.clock());
+                s.go(Screen::Codes);
             }
-            if let Err(e) = s.persist() {
-                crate::diag::error("transfer/import", &e);
-                s.transfer.import.error = Some("transfer.failed");
-                return;
-            }
-            s.show_toast(i18n::plural!("transfer.done", n), tx.clock());
-            s.go(Screen::Codes);
         },
     )];
     ui::screen(

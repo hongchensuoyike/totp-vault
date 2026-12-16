@@ -2,27 +2,35 @@
 
 ```
 src/main.rs      桌面入口：单实例 claim（headless 除外）→ totp_vault::start()
-src/lib.rs       AppSpec、poll/on_key/焦点回调、Runtime 装配；模块树与审计过的 unsafe 岛屿
-src/scenes.rs    命名无头状态：快照与测试共用的夹具
-src/tests/       按领域拆分的 Runtime 测试（codes / entry / gate / gestures / layout / scan / scenes / sync / transfer / trash）
+src/lib.rs       AppSpec、窗口/字体装配；经 engine 暴露的 hook 与 model 入口接线
+src/engine/      私有应用引擎：状态、同步、存储与平台后端；view/ui 在它之外，只能访问 engine::model
+src/engine/mod.rs  模块树：cloud/diag/gate/camera/screen/keystore/prefs 私有，重导出 model、hooks、scenes 与入口辅助
+src/engine/hooks.rs App 回调：poll / on_focus / on_visibility / on_key
+src/engine/scenes.rs 命名无头状态：快照与测试共用的夹具
+src/engine/tests/ 按领域拆分的 Runtime 测试（codes / entry / gate / gestures / layout / scan / scenes / sync / transfer / trash）
+src/engine/model/<area>.rs 状态与纯逻辑：state（构造/字段/tick）/ nav（页面导航）/ types / gate / vault / sync / scan / transfer / prefs；每个领域拥有自己的 impl State
+src/engine/cloud/ D1 行映射、凭据文件加解密、token 导入、一轮同步、错误分类
+src/engine/prefs.rs 非敏感设置（prefs.json）：锁定（移动端有平台门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID/栏位几何与手机安全区留白
+src/engine/keystore/ vault_key 的唯一持久位置（mod.rs 公共接口 + desktop.rs / direct.rs，可注入测试实现）
+src/engine/gate/ 打开门禁（mod.rs 公共接口 + platform/{linux,apple,windows,unsupported}.rs）：只有平台验证（Linux=polkit(pkexec)，macOS/iOS=LocalAuthentication，Windows=Windows Hello；Android 走 Rune 的 Tx::request_user_presence），没有应用 PIN
+src/engine/diag.rs 当前 256 KiB、超限轮转的诊断日志，导入/同步/转移码/写入失败留痕
+src/engine/camera/ 摄像头采集（mod.rs 帧接口与 spawn 线程 + platform/{desktop,ios,unsupported}.rs）：桌面走 nokhwa 原生后端、iOS 走 AVFoundation 桥，帧转 RGBA
+src/engine/screen/ 桌面自动截图（mod.rs 公共接口 + platform/{linux,macos,windows,unsupported}.rs）：Linux XDG portal、macOS screencapture、Windows PowerShell；移动端不支持
 src/view.rs      纯 view(s, cx) -> El，浮层（回收站确认、URI、删凭据）
-src/ui/mod.rs    共享绘制：外壳、卡片、按钮、输入框、浮层、字号与页面滑动/触摸板识别
+src/ui/mod.rs    共享绘制入口：文本样式 + 按角色拆分的子模块重导出
+src/ui/layout.rs 页面骨架：header/body/footer/screen/card/divider
+src/ui/controls.rs 按钮、导航行、输入框等 rune-kit 控件与 icon_button
+src/ui/feedback.rs 状态行、提示、空态、toast、模态 sheet
+src/ui/gestures.rs 页面背滑与触摸板两指手势识别（wheel_page_swipe / back_swipe）
+src/ui/paint.rs  lighten 与倒计时环绘制辅助
 src/ui/codes/    验证码列表、添加/编辑、回收站、底部导航（list / add / trash / nav）
 src/ui/settings/ 设置页与它的子页：设置、云同步、账号转移、导入、关于（page / cloud / backup / transfer / about）
 src/ui/session.rs 首次运行开始页与打开门禁页
 src/ui/scan.rs   共享扫码屏：实时预览 + 自动解码（添加账号 / Google 转移 / 本应用转移共用）
 src/ui/icons.rs  矢量图标；只含图标的控件在调用处补 label
-src/model/<area>.rs 状态与纯逻辑：state / types / gate / vault / sync / scan / transfer / prefs
-src/cloud/       D1 行映射、凭据文件加解密、token 导入、一轮同步、错误分类
-src/prefs.rs     非敏感设置（prefs.json）：锁定（移动端有平台门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID/栏位几何与手机安全区留白
-src/keystore.rs  vault_key 的唯一持久位置：平台系统钥匙串（可注入测试实现）
-src/gate.rs      打开门禁：只有平台验证（Linux=polkit(pkexec)，macOS/iOS=LocalAuthentication，Windows=Windows Hello；Android 走 Rune 的 Tx::request_user_presence），没有应用 PIN
-src/diag.rs      当前 256 KiB、超限轮转的诊断日志，导入/同步/转移码/写入失败留痕
 src/theme.rs     双主题与 rune-kit 调色
 src/i18n.rs      九种语言的 UI 文案查找 + 系统语言探测（EN/ZH 人工校对；其余七表在 i18n_tables.rs，键集必须与 EN 完全一致）
 src/i18n_tables.rs 德/希/西/法/意/印地/繁中校对文案表（守卫禁止空表/缺键；查找仍保留英文兜底）
-src/camera.rs    摄像头采集：桌面走 nokhwa 原生后端、iOS 走 AVFoundation 桥，帧转 RGBA；spawn 抓帧线程
-src/screen.rs    桌面自动截图：Linux XDG portal、macOS screencapture、Windows PowerShell；移动端桩实现
 src/android_jni.rs Android 入口：JNI_OnLoad 把 JavaVM / Application 交给 Rune 与 ndk-context（审计过的 unsafe）
 src/ios_host.rs  iOS 入口：scene 生命周期的 UIKit 外壳，经 rune::ios::view_app 挂载视图（审计过的 unsafe）
 
@@ -37,11 +45,13 @@ crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退
 
 分层铁律：`sync` 不知道 HTTP，`d1` 不知道合并规则；只通过 `SyncTransport` 交互。`view` 不做 IO、不持锁、不打印；所有动作在 handler / `poll` 中。场景与测试全部 headless。
 
-`unsafe` 在整个 crate 被禁止，只有五处审计过的岛屿 `#[allow(unsafe_code)]`：`android_jni`、`ios_host`、`camera` 的 iOS AVFoundation 桥、`gate` 的 LocalAuthentication 与 Windows COM 初始化。
+编译期边界：`engine` 是私有模块，其 IO/平台子模块（`cloud`、`diag`、`gate`、`camera`、`screen`、`keystore`、`prefs`）只在 `engine` 子树内可见；`lib.rs` 只把 `engine::model` 以 `pub(crate)` 暴露给 `view.rs` 与 `ui/`。UI 需要日志、删凭据或能力探测时调用 `State` / 模型的方法（如 `confirm_google_import`、`confirm_transfer_import`、`remove_credentials`、`screen_scan_supported`、`attach_live_window`），直接引用 IO 模块会编译失败。`model` 内部再按领域拆文件与 `impl State`，字段可见性收窄到所需范围：`pub(crate)` 给 UI，`pub(in crate::engine)` 给场景/测试，`pub(super)` 只留在 model。
+
+`unsafe` 在整个 crate 被禁止，只有五处审计过的岛屿 `#[allow(unsafe_code)]`：`android_jni`、`ios_host`、`engine::camera::platform::ios` 的 AVFoundation 桥、`engine::gate::platform::apple` 的 LocalAuthentication 与 `engine::gate::platform::windows` 的 COM 初始化。
 
 ## 数据流
 
-打开 → 门禁验证：启动时在门禁工作线程探测本机是否有平台验证，结果经 `Latest` + `poll` 落回；结果是 `rune::UserPresenceResult` 而不是 bool——`Unavailable`/`NotEnrolled` 表示本机没有门禁，`LockedOut`/`Failed` 表示有门禁但拒绝并失败关闭。有验证时每次冷启动/闲置解锁都调用 `gate::platform_verify`（Windows Hello / Touch ID / pkexec；Android 交给 Rune 的 `Tx::request_user_presence`），每次 prompt 带一个 generation，锁库后旧结论一律丢弃；验证通过后才 `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`；没有验证时直接读取，并在开始页说明这是钥匙串的静态保护。平台验证不改变钥匙串的加密，真正把 key 绑到验证上的实现尚未接入。随后 `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先随机生成 `vault_key` 写入系统钥匙串并建库（有平台验证时先验证一次）；文件、云端 `meta` 与账号转移码里都不存在口令、口令 KDF 或应用 PIN。
+打开 → 门禁验证：启动时在门禁工作线程探测本机是否有平台验证，结果经 `Latest` + `poll` 落回；结果是 `rune::UserPresenceResult` 而不是 bool——`Unavailable`/`NotEnrolled` 表示本机没有门禁，`LockedOut`/`Failed` 表示有门禁但拒绝并失败关闭。有验证时每次冷启动/闲置解锁都调用 `engine::gate::platform_verify`（Windows Hello / Touch ID / pkexec；Android 交给 Rune 的 `Tx::request_user_presence`），每次 prompt 带一个 generation，锁库后旧结论一律丢弃；验证通过后才 `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`；没有验证时直接读取，并在开始页说明这是钥匙串的静态保护。平台验证不改变钥匙串的加密，真正把 key 绑到验证上的实现尚未接入。随后 `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先随机生成 `vault_key` 写入系统钥匙串并建库（有平台验证时先验证一次）；文件、云端 `meta` 与账号转移码里都不存在口令、口令 KDF 或应用 PIN。
 编辑 → entry.dirty=true → `persist()` 用 `vault.encrypt()` 生成新的 per-record nonce/ct 与 HLC（载荷密钥编译在应用内，任何安装都能解，换设备只填 token 即可同步）→ 临时文件 + fsync + rename。
 同步 → `local_rows` 复用本地 ciphertext → `sync_round` pull/merge/push → `sync_once` 把胜出行写回 Entry。整轮在 `rune::Latest` 工作线程上跑，`poll` 里落回状态；阶段通过 `cloud::Progress` 的原子发布给 UI，收尾写一行带分阶段耗时的 `diag::info`。
 账号转移 → 两条明文分支：本应用格式 `vault::transfer`（每码 ≤8 个完整 `PlainRecord`，JSON/base64url，单张即可导入）与 Google 兼容 `totp::build_migration_export`（`otpauth-migration`，每码 ≤10 个账号）→ 二维码逐张手动翻页，**不写任何文件、不加密**。添加账号页的扫码/图片/截图入口自动区分两种转移码与单个 `otpauth://` URI。

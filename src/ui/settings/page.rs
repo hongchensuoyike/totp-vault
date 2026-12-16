@@ -19,7 +19,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             .on_close(|s: &mut State| s.lock_open = false)
             .on_choose(move |s: &mut State, value: &str, tx: &mut rune::Tx| {
                 if let Some(i) = choices.iter().position(|label| label == value) {
-                    s.set_auto_lock_min(crate::prefs::AUTO_LOCK_CHOICES[i], tx.clock());
+                    s.set_auto_lock_min(crate::model::AUTO_LOCK_CHOICES[i], tx.clock());
                 }
                 s.lock_open = false;
             })
@@ -74,7 +74,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             } else if let Some(reason) = s.gate_refused() {
                 i18n::t(reason).to_string()
             } else if s.platform_gate_available() {
-                i18n::t(crate::gate::LABEL).to_string()
+                i18n::t(crate::model::LABEL).to_string()
             } else {
                 i18n::t("settings.gate_os_store").to_string()
             };
@@ -188,8 +188,8 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 "settings/layout/phone-top",
                 i18n::t("settings.phone_top"),
                 s.prefs.phone_top_pad,
-                crate::prefs::PHONE_TOP_PAD_MIN,
-                crate::prefs::PHONE_TOP_PAD_MAX,
+                crate::model::PHONE_TOP_PAD_MIN,
+                crate::model::PHONE_TOP_PAD_MAX,
                 |s: &State| s.prefs.phone_top_pad,
                 State::set_phone_top_pad,
             ),
@@ -200,8 +200,8 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 "settings/layout/bottom-h",
                 i18n::t("settings.bottom_h"),
                 s.prefs.bottom_bar_h,
-                crate::prefs::BOTTOM_BAR_H_MIN,
-                crate::prefs::BOTTOM_BAR_H_MAX,
+                crate::model::BOTTOM_BAR_H_MIN,
+                crate::model::BOTTOM_BAR_H_MAX,
                 |s: &State| s.prefs.bottom_bar_h,
                 State::set_bottom_bar_h,
             ),
@@ -212,8 +212,8 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 "settings/layout/bottom-y",
                 i18n::t("settings.bottom_y"),
                 s.prefs.bottom_content_y,
-                crate::prefs::BOTTOM_CONTENT_Y_MIN,
-                crate::prefs::BOTTOM_CONTENT_Y_MAX,
+                crate::model::BOTTOM_CONTENT_Y_MIN,
+                crate::model::BOTTOM_CONTENT_Y_MAX,
                 |s: &State| s.prefs.bottom_content_y,
                 State::set_bottom_content_y,
             ),

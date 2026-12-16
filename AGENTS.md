@@ -51,17 +51,21 @@ More flags (`--at mark:NAME`, `--crop KEY`, `--tree-at`, `--trace`, `--video`) a
 ## Shape
 
 ```
-src/lib.rs     AppSpec, App::new(..).on_ready(..).run(), poll/key/focus wiring
-src/scenes.rs  named headless states: snapshot and test fixtures (hot-patchable)
-src/tests/     Runtime tests, one module per area
+src/lib.rs     AppSpec, App::new(..).on_ready(..).run(), wiring to engine hooks/model
+src/engine/    private engine: state, sync, storage and platform backends (view/ui cannot name its IO modules)
+src/engine/scenes.rs  named headless states: snapshot and test fixtures (hot-patchable)
+src/engine/tests/     Runtime tests, one module per area
+src/engine/model/<area>.rs  state and pure logic: state/nav/types/gate/vault/sync/scan/transfer/prefs
+src/engine/cloud/     D1 transport, credential file, token import, one sync round
 src/main.rs    desktop binary: calls totp_vault::start()
 src/view.rs    fn view(s: &S, cx: &mut Cx<S>) -> El   (hot-patchable)
 src/ui/<page>/ subviews by page                      (in rune.toml patch globs)
-src/cloud/     D1 transport, credential file, token import, one sync round
-src/model/<area>.rs  state and pure logic: state/types/gate/vault/sync/scan/transfer/prefs
+src/ui/{layout,controls,feedback,gestures,paint}.rs  shared drawing split by role
 src/android_jni.rs  audited `unsafe`: JNI_OnLoad -> VM/Application -> ndk-context
-src/gate.rs        gate + Apple biometric bridge (audited `unsafe`, LocalAuthentication)
-src/camera.rs      camera capture; iOS AVFoundation bridge (audited `unsafe`, objc2)
+src/engine/gate/    gate + platform/{linux,apple,windows,unsupported}.rs (Audited `unsafe`: apple, windows)
+src/engine/camera/  camera capture + platform/{desktop,ios,unsupported}.rs (audited `unsafe`: ios)
+src/engine/screen/  screen capture + platform/{linux,macos,windows,unsupported}.rs
+src/engine/keystore/ vault key store: mod.rs + desktop.rs / direct.rs
 android/       AndroidManifest.xml for the cdylib build
 scripts/       launchers, build/install and reset scripts (.sh / .command / .cmd / .ps1);
                安卓-启动.sh builds + installs the APK (no Gradle)
@@ -70,11 +74,13 @@ scripts/       launchers, build/install and reset scripts (.sh / .command / .cmd
 The app is a library so the same code compiles as the Android `cdylib`; `main.rs` only calls
 `start()`, and `android_jni` exports the `JNI_OnLoad` that hands the VM to Rune's host and to
 Android's credential store. Unsafe code is denied crate-wide except the audited islands:
-`android_jni`, `ios_host`, the iOS AVFoundation bridge in `camera::platform`, and the
-LocalAuthentication calls in `gate::platform::apple` (objc2 methods are unsafe by construction) and
-`CoInitializeEx`/`CoUninitialize` in `gate::platform::windows_hello`.
+`android_jni`, `ios_host`, the iOS AVFoundation bridge in `engine::camera::platform::ios`, the
+LocalAuthentication calls in `engine::gate::platform::apple` (objc2 methods are unsafe by construction)
+and `CoInitializeEx`/`CoUninitialize` in `engine::gate::platform::windows`.
+`engine` is private and only `engine::model` is re-exported to `view`/`ui`; UI actions that need
+IO go through `State` methods (e.g. `remove_credentials`, `confirm_google_import`).
 
-Keep iterated code in `src/view.rs` / `src/ui/` / `src/scenes.rs`. Signature, struct, static, import, trait-impl
+Keep iterated code in `src/view.rs` / `src/ui/` / `src/engine/scenes.rs`. Signature, struct, static, import, trait-impl
 and dependency edits force a restart; function bodies patch live.
 
 ## Compatibility
@@ -155,7 +161,7 @@ targets. Desktop is not the default assumption.
 - Design every feature for all five targets before writing it. Platform APIs sit behind a
   trait/`#[cfg(..)]` seam and the shared path compiles on every target; no target's code leaks
   into the common path.
-- `src/lib.rs`, `src/model/`, `src/view.rs` and `src/ui/` are the shared core: they must
+- `src/lib.rs`, `src/engine/model/`, `src/view.rs` and `src/ui/` are the shared core: they must
   build for desktop, the Android `cdylib` and iOS alike.
 - OS-specific code gets its own module (the pattern is `src/android_jni.rs`): storage,
   biometrics, camera, clipboard and file pickers are one abstraction with per-platform
@@ -415,7 +421,7 @@ do not, plus the evidence that they are true.
   core-video-sys's `display_link`, so the iOS backend is a `define_class!` sample-buffer
   delegate behind a one-slot channel. Use `videoOrientation` (not `videoRotationAngle`, iOS 17)
   because the deployment target is iOS 15. Rune's winit also brings objc2 0.5 while these
-  bindings use 0.6, so import only the direct `objc2`/`objc2-foundation` crates. (`src/camera.rs`,
+  bindings use 0.6, so import only the direct `objc2`/`objc2-foundation` crates. (`src/engine/camera/platform/ios.rs`,
   `Cargo.toml`)
 - **LocalAuthentication's reply runs on a private framework queue.** `evaluatePolicy` never
   blocks and its completion is not tied to the app run loop, so a synchronous gate may wait
@@ -424,7 +430,7 @@ do not, plus the evidence that they are true.
   "Enter Passcode" option without ever showing a passcode sheet, and a Face ID/Touch ID lockout
   leaves the gate stuck. The device-owner policy lets the OS fall back to the device passcode or
   password after a biometric failure; that is still the platform gate, not an app PIN.
-  (`LAContext.h`, `src/gate.rs`)
+  (`LAContext.h`, `src/engine/gate/platform/apple.rs`)
 - **Bash 3.2 swallows a multibyte char after `$VAR`.** Writing `$NAME）` tries to expand a
   variable whose name includes the first byte of `）` and dies under `set -u`; use `${NAME}`
   before Chinese punctuation. (`scripts/编译为苹果电脑版本.command`)
@@ -449,7 +455,7 @@ do not, plus the evidence that they are true.
   `UserConsentVerifier` never finishes. Run gate calls on a worker in an MTA apartment and land
   the verdict through `Latest` + `poll`; raise the prompt with
   `RequestVerificationForWindowAsync` and the app HWND, or it can open behind the window.
-  (`src/gate.rs`, `src/model/gate.rs`)
+  (`src/engine/gate/mod.rs`, `src/engine/model/gate.rs`)
 - **On iOS the display link rests between frames, and a lifecycle callback's commit does not
   restart it.** `FrameDone` stops the link when nothing animates; `Effect::SetActive` runs
   `window_focus` (and thus `on_focus`) without a wake, so an unlock or state change made there
@@ -493,8 +499,8 @@ do not, plus the evidence that they are true.
   recogniser because the touch drag/gesture handlers already own those. A handler that takes a
   gesture keeps receiving it until `Ended`, so `TrackpadSwipe::fired` stops a second page
   turn. Headless tests need a `frame(0.1)` gap between simulated gestures: Rune bridges a
-  fresh gesture within ~50 ms of the last lift into `momentum = true`. (`src/ui/mod.rs`,
-  `src/model/types.rs`, `../rune/crates/rune/src/runtime/input/gesture/wheel.rs`)
+  fresh gesture within ~50 ms of the last lift into `momentum = true`. (`src/ui/gestures.rs`,
+  `src/engine/model/types.rs`, `../rune/crates/rune/src/runtime/input/gesture/wheel.rs`)
 
 ## Pins
 
