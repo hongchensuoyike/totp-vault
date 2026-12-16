@@ -2,11 +2,11 @@ use super::*;
 
 /// The public repository. The link and the address the page shows come from this one
 /// constant, so the visible row cannot drift from what the browser is asked to open.
-const REPOSITORY: &str = "https://github.com/ganzhe1993/totp-vault";
-const ISSUES: &str = "https://github.com/ganzhe1993/totp-vault/issues";
+const REPOSITORY: &str = "https://github.com/hongchensuoyike/totp-vault";
+const ISSUES: &str = "https://github.com/hongchensuoyike/totp-vault/issues";
 /// The repository without its scheme: a scheme is noise in a row a user reads, and the
 /// press handler already owns the full address.
-const REPOSITORY_SHOWN: &str = "github.com/ganzhe1993/totp-vault";
+const REPOSITORY_SHOWN: &str = "github.com/hongchensuoyike/totp-vault";
 
 pub fn about(s: &State, t: &AppTheme) -> El {
     // The copy is one pitch sentence followed by the details: the pitch sits under the

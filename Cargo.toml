@@ -165,13 +165,6 @@ windows = { version = "0.62", features = [
 ] }
 windows-future = "0.3"
 
-# Cargo does not inherit [patch.crates-io] from dependencies; patch from the same sibling
-# checkout as `rune` (see the dependency comment above) so one tree carries everything.
-[patch.crates-io]
-wgpu = { path = "../rune/vendor/wgpu" }
-wgpu-hal = { path = "../rune/vendor/wgpu-hal" }
-naga = { path = "../rune/vendor/naga" }
-
 # 依赖只产出「行号表」级别的调试信息（与 wallet/cms 一致）：
 # rune 等巨型的 rlib 体积大幅缩小，编译和链接更快；
 # 本 crate 自身仍是完整 debug 信息。

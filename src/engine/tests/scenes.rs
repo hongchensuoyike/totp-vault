@@ -44,13 +44,13 @@ fn about_repository_row_opens_the_github_address() {
         .and_then(|e| e.label)
         .expect("the repository row carries a label");
     assert!(
-        label.contains("github.com/ganzhe1993/totp-vault"),
+        label.contains("github.com/hongchensuoyike/totp-vault"),
         "the row says where it goes: {label}"
     );
     tap(&mut r, "about/repository");
     assert_eq!(
         r.take_url_requests(),
-        ["https://github.com/ganzhe1993/totp-vault"],
+        ["https://github.com/hongchensuoyike/totp-vault"],
         "the row opens the repository itself"
     );
     let _ = std::fs::remove_dir_all(dir);
