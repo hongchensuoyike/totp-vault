@@ -203,6 +203,9 @@ fn hkdf_key(vault_key: &[u8; 32], info: &[u8]) -> Zeroizing<[u8; 32]> {
 /// that is given the API token must be able to read the same D1 rows without a
 /// transfer code or a second secret. It keeps account names, issuers and secrets out
 /// of casual database browsing; it is not a secret from anyone who has the app.
+///
+/// 不准更改 / DO NOT CHANGE：D1 中已同步的记录都由它派生出的密钥加密，改动后旧数据
+/// 将无法解密，多端同步也会中断。
 const CLOUD_PAYLOAD_KEY: &[u8] =
     b"totpvault/2026-12-04/cloud-payload/7b8f1e0c9d2a4f63b5c1e8d70a9f3c62";
 
