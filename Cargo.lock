@@ -2131,15 +2131,12 @@ dependencies = [
  "rune-core",
  "rune-dbus",
  "rune-objc",
+ "rune-text-types",
  "rune-win32",
 ]
 
 [[package]]
 name = "rune-alloc"
-version = "0.1.0"
-
-[[package]]
-name = "rune-brotli"
 version = "0.1.0"
 
 [[package]]
@@ -2155,6 +2152,7 @@ version = "0.0.1"
 dependencies = [
  "js-sys",
  "libc",
+ "rune-alloc",
  "rune-json",
  "rune-motion",
  "rune-time",
@@ -2250,6 +2248,7 @@ dependencies = [
 name = "rune-font"
 version = "0.1.0"
 dependencies = [
+ "rune-alloc",
  "rune-unicode",
 ]
 
@@ -2365,6 +2364,7 @@ version = "0.0.1"
 dependencies = [
  "procwatch",
  "rune",
+ "rune-core",
  "rune-headless",
  "rune-motion",
  "rune-unicode",
@@ -2382,6 +2382,7 @@ dependencies = [
  "js-sys",
  "libc",
  "rune-core",
+ "rune-dbus",
  "rune-gpu",
  "rune-image",
  "rune-media-surface",
@@ -2404,7 +2405,7 @@ dependencies = [
  "rune-image",
  "rune-objc",
  "rune-staging",
- "rune-wgsl",
+ "rune-wgsl-gpu",
  "rune-win32",
  "wasm-bindgen",
  "web-sys",
@@ -2413,6 +2414,9 @@ dependencies = [
 [[package]]
 name = "rune-motion"
 version = "0.1.0"
+dependencies = [
+ "rune-alloc",
+]
 
 [[package]]
 name = "rune-objc"
@@ -2431,11 +2435,8 @@ dependencies = [
 name = "rune-present"
 version = "0.0.1"
 dependencies = [
- "bytemuck",
- "procwatch",
  "rune-core",
  "rune-motion",
- "rune-paint",
 ]
 
 [[package]]
@@ -2444,6 +2445,13 @@ version = "0.0.1"
 dependencies = [
  "libc",
  "rune-json",
+]
+
+[[package]]
+name = "rune-rand"
+version = "0.1.0"
+dependencies = [
+ "libc",
 ]
 
 [[package]]
@@ -2460,7 +2468,7 @@ dependencies = [
  "rune-paint",
  "rune-present",
  "rune-staging",
- "rune-wgsl",
+ "rune-wgsl-gpu",
  "rune-win32",
  "web-sys",
 ]
@@ -2471,6 +2479,7 @@ version = "0.0.1"
 dependencies = [
  "bytemuck",
  "procwatch",
+ "rune-alloc",
  "rune-core",
  "rune-gpu",
  "rune-image",
@@ -2480,6 +2489,7 @@ dependencies = [
  "rune-present",
  "rune-render-core",
  "rune-staging",
+ "rune-wgsl",
  "rune-win32",
 ]
 
@@ -2541,6 +2551,7 @@ dependencies = [
  "rune-render-core",
  "rune-runtime",
  "rune-spell",
+ "rune-svg",
  "rune-text",
 ]
 
@@ -2567,6 +2578,7 @@ dependencies = [
  "rune-json",
  "rune-motion",
  "rune-objc",
+ "rune-rand",
  "rune-staging",
  "rune-transfer",
  "rune-wayland",
@@ -2596,6 +2608,7 @@ dependencies = [
 name = "rune-staging"
 version = "0.0.1"
 dependencies = [
+ "rune-core",
  "rune-gpu",
 ]
 
@@ -2636,7 +2649,6 @@ version = "0.0.1"
 dependencies = [
  "libc",
  "procwatch",
- "rune-brotli",
  "rune-core",
  "rune-deflate",
  "rune-font",
@@ -2746,6 +2758,14 @@ version = "0.1.0"
 [[package]]
 name = "rune-wgsl"
 version = "0.0.1"
+
+[[package]]
+name = "rune-wgsl-gpu"
+version = "0.0.1"
+dependencies = [
+ "rune-gpu",
+ "rune-wgsl",
+]
 
 [[package]]
 name = "rune-win-com"
