@@ -1,6 +1,7 @@
 use super::*;
+use rune_kit::{IconButton, IconButtonVariant};
 
-pub fn nav(s: &State, t: &AppTheme) -> El {
+pub fn nav(s: &State, t: &AppTheme, k: &Kit) -> El {
     let active = s.screen;
     let mut content = row()
         .key("bottom-nav/content")
@@ -25,19 +26,16 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
         |s: &mut State| s.go(Screen::Codes),
     ));
     content = content.child(
-        row()
-            .key("nav/add")
-            .role("button")
+        IconButton::from_el(icons::plus(30.0, t.muted))
+            .variant(IconButtonVariant::GhostMuted)
+            .size_px(38.0, 38.0)
             .label(i18n::t("codes.add"))
-            .focusable(true)
-            .size(38.0, 38.0)
-            .center()
-            .press_scale(0.96)
             .on_press(|s: &mut State| {
                 s.add = crate::model::AddForm::default();
                 s.go(Screen::Add);
             })
-            .child(icons::plus(30.0, t.muted)),
+            .build(k)
+            .key("nav/add"),
     );
     content = content.child(nav_item(
         "nav/settings",

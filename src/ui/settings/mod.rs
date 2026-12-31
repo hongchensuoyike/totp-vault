@@ -1,13 +1,15 @@
 //! Settings, cloud sync, backup/recovery and the about page.
 
-use rune::tok::motion;
 use rune::{col, el, row, text, Align, Color, Drag, El, ImageFilter, Phase};
-use rune_kit::{Kit, Select, SelectAppearance, Slider};
+use rune_kit::{
+    Button, ButtonVariant, ControlSize, DescriptionList, IconButton, IconButtonVariant, Kit,
+    ListRow, RadioGroup, RadioItem, Select, SelectAppearance, Slider,
+};
 
 use crate::i18n;
 use crate::model::{QrDrag, ScanTarget, Screen, State, SyncState, ThemeChoice};
 use crate::theme::{metrics, AppTheme};
-use crate::ui::{self, icons, BODY, CAPTION, HEADING, LABEL, MONO};
+use crate::ui::{self, icons, BODY, CAPTION, HEADING, LABEL};
 
 mod about;
 mod backup;
@@ -60,9 +62,9 @@ where
                 .gap(metrics::n(4))
                 .center_y()
                 .child(step_button(
-                    t,
+                    k,
                     format!("{key}/minus"),
-                    "−",
+                    &rune_kit::glyphs::MINUS,
                     format!("{label} −"),
                     move |s: &mut State| {
                         let next = (dec_get(s) - 1).clamp(min, max);
@@ -83,9 +85,9 @@ where
                         .build(k),
                 )
                 .child(step_button(
-                    t,
+                    k,
                     format!("{key}/plus"),
-                    "+",
+                    &rune_kit::glyphs::PLUS,
                     format!("{label} +"),
                     move |s: &mut State| {
                         let next = (inc_get(s) + 1).clamp(min, max);
@@ -104,9 +106,9 @@ where
 }
 
 fn step_button<F>(
-    t: &AppTheme,
+    k: &Kit,
     key: impl Into<String>,
-    glyph: &str,
+    icon: &'static rune::Icon,
     label: impl Into<String>,
     on: F,
 ) -> El
@@ -114,21 +116,14 @@ where
     F: Fn(&mut State) + 'static,
 {
     let key: String = key.into();
-    row()
-        .key(key)
-        .role("button")
+    IconButton::new(icon)
+        .variant(IconButtonVariant::Neutral)
+        .control_size(ControlSize::Large)
+        .size_px(28.0, 28.0)
         .label(label)
-        .focusable(true)
-        .size(28.0, 28.0)
-        .radius(9.0)
-        .center()
-        .fill(t.surface_2)
-        .border(1.0, t.line_strong)
-        .hover(t.surface)
-        .press(t.line)
-        .motion(motion::SNAPPY)
         .on_press(on)
-        .child(text(glyph.to_string()).font(CAPTION).color(t.text))
+        .build(k)
+        .key(key)
 }
 
 fn trash_count_text(n: usize) -> Option<String> {
@@ -168,85 +163,13 @@ fn theme_name(choice: ThemeChoice) -> &'static str {
     }
 }
 
-fn lang_button(t: &AppTheme, index: usize, label: &str, selected: bool) -> El {
-    row()
-        .key(format!("settings/lang/{index}"))
-        .role("radio")
-        .label(label.to_string())
-        .checked(selected)
-        .focusable(true)
-        .grow(1.0)
-        .h(40.0)
-        .radius(12.0)
-        .center()
-        .fill(if selected { t.brand_soft } else { t.surface_2 })
-        .border(1.0, if selected { t.brand } else { t.line })
-        .on_press(move |s: &mut State| {
-            s.set_locale(index);
-            s.lang_open = false;
-        })
-        .child(
-            text(label.to_string())
-                .font(LABEL)
-                .color(if selected { t.brand } else { t.text }),
-        )
-}
-
-/// "Follow the OS" is a language option too: picking a language by hand used to be a
-/// one-way door, with no way back to automatic detection.
-fn lang_system_button(t: &AppTheme, selected: bool) -> El {
-    row()
-        .key("settings/lang/system")
-        .role("radio")
-        .label(i18n::t("settings.language_system"))
-        .checked(selected)
-        .focusable(true)
-        .w_full()
-        .h(40.0)
-        .radius(12.0)
-        .center()
-        .fill(if selected { t.brand_soft } else { t.surface_2 })
-        .border(1.0, if selected { t.brand } else { t.line })
-        .on_press(|s: &mut State| {
-            s.use_system_locale();
-            s.lang_open = false;
-        })
-        .child(
-            text(i18n::t("settings.language_system"))
-                .font(LABEL)
-                .color(if selected { t.brand } else { t.text }),
-        )
-}
-
-fn info_row(t: &AppTheme, label: &str, value: &str) -> El {
-    row()
-        .w_full()
-        .min_h(38.0)
-        .center_y()
-        .child(text(label.to_string()).font(LABEL).color(t.muted).grow(1.0))
-        .child(text(value.to_string()).font(MONO).color(t.text).truncate())
-}
-
-fn status_row(s: &State, t: &AppTheme) -> El {
-    let color: Color = match s.net.sync {
-        SyncState::Idle => t.ok,
-        SyncState::Pending(_) | SyncState::Running => t.warn,
-        SyncState::Blocked | SyncState::Conflict(_) => t.danger,
+fn status_row(s: &State, k: &Kit) -> El {
+    let variant = match s.net.sync {
+        SyncState::Idle => rune_kit::BadgeVariant::Success,
+        SyncState::Pending(_) | SyncState::Running => rune_kit::BadgeVariant::Warning,
+        SyncState::Blocked | SyncState::Conflict(_) => rune_kit::BadgeVariant::Danger,
     };
-    row()
-        .w_full()
-        .min_h(38.0)
-        .center_y()
-        .child(
-            text(i18n::t("cloud.status"))
-                .font(LABEL)
-                .color(t.muted)
-                .grow(1.0),
-        )
-        .child(
-            row()
-                .gap(metrics::n(3))
-                .child(el().size(7.0, 7.0).radius(4.0).fill(color))
-                .child(text(i18n::t(s.sync_label())).font(CAPTION).color(color)),
-        )
+    rune_kit::Badge::new(i18n::t(s.sync_label()))
+        .variant(variant)
+        .build(k)
 }

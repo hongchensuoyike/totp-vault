@@ -30,13 +30,13 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Screen::Add => ui::codes::add(s, &t, &kit, false),
         Screen::Edit => ui::codes::add(s, &t, &kit, true),
         Screen::Settings => ui::settings::settings(s, &t, &kit, &mut layer),
-        Screen::Trash => ui::codes::trash(s, &t, now),
+        Screen::Trash => ui::codes::trash(s, &t, &kit, now),
         Screen::Cloud => ui::settings::cloud(s, &t, &kit),
-        Screen::Backup => ui::settings::backup(s, &t),
+        Screen::Backup => ui::settings::backup(s, &t, &kit),
         Screen::ImportGoogle => ui::settings::import_google(s, &t, &kit),
-        Screen::ImportTransfer => ui::settings::import_transfer(s, &t),
-        Screen::Scan => ui::scan::scan(s, &t),
-        Screen::About => ui::settings::about(s, &t),
+        Screen::ImportTransfer => ui::settings::import_transfer(s, &t, &kit),
+        Screen::Scan => ui::scan::scan(s, &t, &kit),
+        Screen::About => ui::settings::about(s, &t, &kit),
     };
 
     let mut root = col()
@@ -72,33 +72,22 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     } else {
         screen
     });
-    // The card menu sits at the root so its scrim spans the window: any press outside it closes.
-    if let Some(key) = &s.menu_key {
-        let id = key.clone();
-        root = root.child(
-            col()
-                .key("menu/scrim")
-                .absolute(0.0, 0.0)
-                .w_full()
-                .h_full()
-                .on_background_press(|s: &mut State| s.menu_key = None)
-                .child(ui::codes::menu(&t, &id)),
-        );
-    }
+    // The card menu overlay is built on the kit Menu and mounts at the layer root.
+    ui::codes::menu_overlay(s, &kit, &mut layer);
     if let Some(message) = &s.toast {
-        root = root.child(toast_layer(&t, message, s.undo_key.is_some()));
+        root = root.child(toast_layer(&t, &kit, message, s.undo_key.is_some()));
     }
     if let Some(key) = &s.confirm_purge {
-        root = root.child(purge_sheet(&t, vw, key));
+        purge_sheet(&kit, &mut layer, vw, key);
     }
     if s.confirm_remove_cred {
-        root = root.child(remove_cred_sheet(&t, vw));
+        remove_cred_sheet(&kit, &mut layer, vw);
     }
     if s.confirm_clear_data {
-        root = root.child(clear_data_sheet(&t, vw));
+        clear_data_sheet(&kit, &mut layer, vw);
     }
     if let Some(key) = &s.confirm_uri {
-        root = root.child(uri_sheet(&t, vw, key));
+        uri_sheet(&kit, &mut layer, vw, key);
     }
     // Kit overlays (the auto-lock listbox and its modal scrim) paint above the screen.
     for overlay in layer {
@@ -132,7 +121,7 @@ fn titlebar(t: &AppTheme, insets: rune::ChromeInsets) -> El {
         )
 }
 
-fn toast_layer(t: &AppTheme, message: &str, undo: bool) -> El {
+fn toast_layer(_t: &AppTheme, k: &rune_kit::Kit, message: &str, undo: bool) -> El {
     col()
         .key("toast-layer")
         .absolute(0.0, 0.0)
@@ -141,20 +130,20 @@ fn toast_layer(t: &AppTheme, message: &str, undo: bool) -> El {
         .justify_end()
         .items_center()
         .pb(metrics::n(48))
-        .a11y_hidden()
-        .child(ui::toast(t, message, undo))
+        .child(ui::toast(k, message, undo))
 }
 
-fn purge_sheet(t: &AppTheme, vw: f32, key: &str) -> El {
+fn purge_sheet(k: &rune_kit::Kit, layer: &mut Vec<El>, vw: f32, key: &str) {
     let id = key.to_string();
     ui::sheet(
-        t,
+        k,
+        layer,
         vw,
         i18n::t("trash.purge"),
         i18n::t("trash.purge_note"),
         vec![
             ui::danger_tx(
-                t,
+                k,
                 i18n::t("trash.purge"),
                 "purge/confirm",
                 move |s: &mut State, tx: &mut rune::Tx| {
@@ -163,26 +152,27 @@ fn purge_sheet(t: &AppTheme, vw: f32, key: &str) -> El {
                 },
             ),
             ui::secondary(
-                t,
+                k,
                 i18n::t("common.cancel"),
                 "purge/cancel",
                 |s: &mut State| s.confirm_purge = None,
             ),
         ],
         |s: &mut State| s.confirm_purge = None,
-    )
+    );
 }
 
-fn uri_sheet(t: &AppTheme, vw: f32, key: &str) -> El {
+fn uri_sheet(k: &rune_kit::Kit, layer: &mut Vec<El>, vw: f32, key: &str) {
     let id = key.to_string();
     ui::sheet(
-        t,
+        k,
+        layer,
         vw,
         i18n::t("uri.title"),
         i18n::t("uri.note"),
         vec![
             ui::primary_tx(
-                t,
+                k,
                 i18n::t("codes.copy_uri"),
                 "uri/confirm",
                 true,
@@ -193,25 +183,26 @@ fn uri_sheet(t: &AppTheme, vw: f32, key: &str) -> El {
                 },
             ),
             ui::secondary(
-                t,
+                k,
                 i18n::t("common.cancel"),
                 "uri/cancel",
                 |s: &mut State| s.confirm_uri = None,
             ),
         ],
         |s: &mut State| s.confirm_uri = None,
-    )
+    );
 }
 
-fn clear_data_sheet(t: &AppTheme, vw: f32) -> El {
+fn clear_data_sheet(k: &rune_kit::Kit, layer: &mut Vec<El>, vw: f32) {
     ui::sheet(
-        t,
+        k,
+        layer,
         vw,
         i18n::t("clear.title"),
         i18n::t("clear.body"),
         vec![
             ui::danger(
-                t,
+                k,
                 i18n::t("clear.confirm"),
                 "clear/confirm",
                 |s: &mut State| {
@@ -219,31 +210,32 @@ fn clear_data_sheet(t: &AppTheme, vw: f32) -> El {
                 },
             ),
             ui::secondary(
-                t,
+                k,
                 i18n::t("common.cancel"),
                 "clear/cancel",
                 |s: &mut State| s.confirm_clear_data = false,
             ),
         ],
         |s: &mut State| s.confirm_clear_data = false,
-    )
+    );
 }
 
-fn remove_cred_sheet(t: &AppTheme, vw: f32) -> El {
+fn remove_cred_sheet(k: &rune_kit::Kit, layer: &mut Vec<El>, vw: f32) {
     ui::sheet(
-        t,
+        k,
+        layer,
         vw,
         i18n::t("cloud.remove"),
         i18n::t("cloud.remove_note"),
         vec![
             ui::danger(
-                t,
+                k,
                 i18n::t("cloud.remove"),
                 "cred/confirm",
                 |s: &mut State| s.remove_credentials(),
             ),
             ui::secondary(
-                t,
+                k,
                 i18n::t("common.cancel"),
                 "cred/cancel",
                 |s: &mut State| s.confirm_remove_cred = false,
@@ -252,5 +244,5 @@ fn remove_cred_sheet(t: &AppTheme, vw: f32) -> El {
         |s: &mut State| {
             s.confirm_remove_cred = false;
         },
-    )
+    );
 }

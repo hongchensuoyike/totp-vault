@@ -28,25 +28,16 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             .menu_width(220.0)
             .build(k, layer);
         security.push(
-            row()
+            ListRow::new(i18n::t("settings.lock"))
                 .key("settings/lock-row")
-                .w_full()
-                .min_h(46.0)
-                .gap(metrics::n(5))
-                .center_y()
-                .px(metrics::n(1))
-                .child(
-                    text(i18n::t("settings.lock"))
-                        .font(BODY)
-                        .color(t.text)
-                        .grow(1.0)
-                        .truncate(),
-                )
-                .child(lock_picker),
+                .control_size(ControlSize::Large)
+                .trailing(lock_picker)
+                .build(k),
         );
     }
     security.extend([
         ui::nav_row(
+            k,
             t,
             "settings/language",
             i18n::t("settings.language"),
@@ -62,6 +53,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             |s: &mut State| s.lang_open = !s.lang_open,
         ),
         ui::nav_row(
+            k,
             t,
             "settings/theme",
             i18n::t("settings.theme"),
@@ -78,54 +70,45 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             } else {
                 i18n::t("settings.gate_os_store").to_string()
             };
-            row()
+            ListRow::new(i18n::t("settings.gate"))
                 .key("settings/gate")
-                .w_full()
-                .min_h(46.0)
-                .gap(metrics::n(5))
-                .center_y()
-                .px(metrics::n(1))
-                .child(
-                    text(i18n::t("settings.gate"))
-                        .font(BODY)
-                        .color(t.text)
-                        .grow(1.0)
-                        .truncate(),
-                )
-                .child(text(gate_value).font(CAPTION).color(t.muted).truncate())
+                .control_size(ControlSize::Large)
+                .trailing_accessory(text(gate_value).font(CAPTION).color(t.muted).truncate())
+                .build(k)
         },
     ]);
     if s.lang_open {
-        let mut picker = col()
+        let mut group = RadioGroup::new()
             .key("settings/lang-picker")
-            .role("radiogroup")
-            .w_full()
-            .gap(metrics::n(4))
-            .child(lang_system_button(t, !s.prefs.locale_manual));
-        let mut base = 0usize;
-        for chunk in i18n::NAMES.chunks(3) {
-            let mut line = row()
-                .key(format!("settings/lang-row/{base}"))
-                .w_full()
-                .gap(metrics::n(4));
-            for (i, name) in chunk.iter().enumerate() {
-                line = line.child(lang_button(
-                    t,
-                    base + i,
-                    name,
-                    s.prefs.locale_manual && s.locale == base + i,
-                ));
-            }
-            picker = picker.child(line);
-            base += chunk.len();
+            .label(i18n::t("settings.language"))
+            .hide_label()
+            .gap(metrics::n(3))
+            .item(
+                RadioItem::new(i18n::t("settings.language_system"), !s.prefs.locale_manual)
+                    .key("settings/lang/system")
+                    .on_select(|s: &mut State| {
+                        s.use_system_locale();
+                        s.lang_open = false;
+                    }),
+            );
+        for (i, name) in i18n::NAMES.iter().enumerate() {
+            group = group.item(
+                RadioItem::new(*name, s.prefs.locale_manual && s.locale == i)
+                    .key(format!("settings/lang/{i}"))
+                    .on_select(move |s: &mut State| {
+                        s.set_locale(i);
+                        s.lang_open = false;
+                    }),
+            );
         }
-        security.push(picker);
+        security.push(group.build(k));
     }
     let mut items = vec![
         ui::section(t, i18n::t("settings.security")).key("settings/security"),
         ui::card(t).children(security),
         ui::section(t, i18n::t("settings.cloud")),
         ui::card(t).children(vec![ui::nav_row(
+            k,
             t,
             "settings/cloud",
             i18n::t("settings.cloud"),
@@ -142,6 +125,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         ui::section(t, i18n::t("settings.backup")),
         ui::card(t).key("settings/card/backup").children(vec![
             ui::nav_row(
+                k,
                 t,
                 "settings/trash",
                 i18n::t("settings.trash"),
@@ -149,6 +133,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 |s: &mut State| s.go(Screen::Trash),
             ),
             ui::nav_row(
+                k,
                 t,
                 "settings/backup",
                 i18n::t("settings.backup"),
@@ -156,6 +141,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 |s: &mut State| s.go(Screen::Backup),
             ),
             ui::nav_row(
+                k,
                 t,
                 "settings/about",
                 i18n::t("settings.about"),
@@ -171,7 +157,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 .w_full()
                 .wrap(),
             ui::danger(
-                t,
+                k,
                 i18n::t("settings.clear_data"),
                 "settings/clear-data",
                 |s: &mut State| s.confirm_clear_data = true,
@@ -193,7 +179,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 |s: &State| s.prefs.phone_top_pad,
                 State::set_phone_top_pad,
             ),
-            ui::divider(t),
+            ui::divider(k),
             px_row(
                 t,
                 k,
@@ -205,7 +191,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 |s: &State| s.prefs.bottom_bar_h,
                 State::set_bottom_bar_h,
             ),
-            ui::divider(t),
+            ui::divider(k),
             px_row(
                 t,
                 k,
@@ -223,13 +209,13 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         items.insert(2, ui::card(t).children(layout));
         items.insert(2, ui::section(t, i18n::t("settings.layout")));
     }
-    items.extend(ui::sync_notices(s, t));
+    items.extend(ui::sync_notices(s, t, k));
     // The settings screen has no title bar, so there is no fixed band to hold the status
     // bar: the list itself carries the inset and scrolls under it (see `status_body`).
     ui::screen_under_status(
         "settings",
         t,
         ui::status_body(s, items),
-        Some(ui::codes::nav(s, t)),
+        Some(ui::codes::nav(s, t, k)),
     )
 }

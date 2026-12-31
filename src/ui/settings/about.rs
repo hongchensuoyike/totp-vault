@@ -8,7 +8,7 @@ const ISSUES: &str = "https://github.com/hongchensuoyike/totp-vault/issues";
 /// press handler already owns the full address.
 const REPOSITORY_SHOWN: &str = "github.com/hongchensuoyike/totp-vault";
 
-pub fn about(s: &State, t: &AppTheme) -> El {
+pub fn about(s: &State, t: &AppTheme, k: &Kit) -> El {
     // The copy is one pitch sentence followed by the details: the pitch sits under the
     // name as a subtitle, the details get a card so a long cloud-sync explanation does
     // not read as a grey wall of text against the page.
@@ -51,15 +51,15 @@ pub fn about(s: &State, t: &AppTheme) -> El {
     items.push(ui::section(t, i18n::t("about.links")).key("about/section/links"));
     items.push(ui::card(t).key("about/card/links").children(vec![
         link_row(
-            t,
+            k,
             "about/repository",
             i18n::t("about.repository"),
             REPOSITORY_SHOWN,
             REPOSITORY,
         ),
-        ui::divider(t),
+        ui::divider(k),
         link_row(
-            t,
+            k,
             "about/issues",
             i18n::t("about.issues"),
             "GitHub Issues",
@@ -68,17 +68,21 @@ pub fn about(s: &State, t: &AppTheme) -> El {
     ]));
 
     items.push(ui::section(t, i18n::t("about.details")).key("about/section/details"));
-    items.push(ui::card(t).key("about/card/details").children(vec![
-        info_row(t, i18n::t("about.version"), env!("CARGO_PKG_VERSION")),
-        ui::divider(t),
-        info_row(t, i18n::t("about.license"), "MIT"),
-    ]));
+    items.push(
+        ui::card(t).key("about/card/details").child(
+            DescriptionList::new()
+                .item_mono(i18n::t("about.version"), env!("CARGO_PKG_VERSION"))
+                .item(i18n::t("about.license"), "MIT")
+                .dividers(true)
+                .build(k),
+        ),
+    );
 
     ui::screen(
         s,
         "about",
         t,
-        ui::header(s, t, i18n::t("settings.about"), None),
+        ui::header(s, t, k, i18n::t("settings.about"), None),
         ui::body(items),
         None,
     )
@@ -87,22 +91,14 @@ pub fn about(s: &State, t: &AppTheme) -> El {
 /// A row that opens a link in the platform browser. Unlike the settings rows it carries
 /// the address itself as a second line, because "the repository" is only useful when the
 /// reader can see where it goes.
-fn link_row(t: &AppTheme, key: &str, label: &str, shown: &'static str, url: &'static str) -> El {
-    row()
+fn link_row(k: &Kit, key: &str, label: &str, shown: &'static str, url: &'static str) -> El {
+    let visible = label.to_string();
+    ListRow::new(format!("{label} {shown}"))
         .key(key)
-        .role("button")
-        // A screen reader hears the address, not just the row's name.
-        .label(format!("{label} {shown}"))
-        .focusable(true)
-        .w_full()
-        .min_h(52.0)
-        .gap(metrics::n(4))
-        .center_y()
-        .radius(10.0)
-        .px(metrics::n(1))
-        .hover(t.surface_2)
-        .press(t.line)
-        .motion(motion::SNAPPY)
+        .control_size(ControlSize::Large)
+        .title_with(move |font, color| text(visible).font(font).color(color).truncate())
+        .description(shown)
+        .chevron()
         .on_press(move |s: &mut State, tx: &mut rune::Tx| {
             // The platform opener is the one place this page can fail: a refused or
             // failed launch must say so instead of leaving the press unanswered.
@@ -117,15 +113,7 @@ fn link_row(t: &AppTheme, key: &str, label: &str, shown: &'static str, url: &'st
                 s.show_toast(i18n::t("about.open_failed"), tx.clock());
             }
         })
-        .child(
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(metrics::n(1))
-                .child(text(label.to_string()).font(LABEL).color(t.text).truncate())
-                .child(text(shown.to_string()).font(MONO).color(t.brand).truncate()),
-        )
-        .child(icons::chevron(14.0, t.faint))
+        .build(k)
 }
 
 /// Splits the about copy at its first sentence end ("。", "." or the Devanagari "।"),

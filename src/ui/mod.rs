@@ -30,4 +30,3 @@ pub const LABEL: TextStyle = TextStyle::new(13.0, 550.0);
 pub const CAPTION: TextStyle = TextStyle::new(12.0, 450.0);
 pub const MICRO: TextStyle = TextStyle::new(10.5, 600.0);
 pub const CODE: TextStyle = TextStyle::new(27.0, 620.0).mono();
-pub const MONO: TextStyle = TextStyle::new(12.5, 450.0).mono();

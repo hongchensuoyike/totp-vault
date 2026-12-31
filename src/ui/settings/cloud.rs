@@ -20,24 +20,23 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
                     .child(icons::check(18.0, t.brand))
                     .child(text(i18n::t("cloud.on")).font(ui::HEADING).color(t.text)),
             )];
-        items.push(ui::card(t).children(vec![
-            info_row(t, i18n::t("cloud.db"), &c.database_name),
-            info_row(
-                t,
+        let details = DescriptionList::new()
+            .item(i18n::t("cloud.db"), &c.database_name)
+            .item(
                 i18n::t("cloud.accounts"),
-                &i18n::number(s.entries.iter().filter(|e| e.is_active()).count() as i64),
-            ),
-            info_row(t, i18n::t("cloud.last"), &last),
-            info_row(
-                t,
+                i18n::number(s.entries.iter().filter(|e| e.is_active()).count() as i64),
+            )
+            .item(i18n::t("cloud.last"), &last)
+            .item(
                 i18n::t("cloud.devices"),
-                &i18n::number(s.net.device_count as i64),
-            ),
-            status_row(s, t),
-        ]));
-        items.extend(ui::sync_notices(s, t));
+                i18n::number(s.net.device_count as i64),
+            )
+            .item_el(i18n::t("cloud.status"), status_row(s, k))
+            .build(k);
+        items.push(ui::card(t).child(details));
+        items.extend(ui::sync_notices(s, t, k));
         if s.net_busy() {
-            items.push(progress_card(s, t));
+            items.push(progress_card(s, t, k));
         }
         items.push(
             row()
@@ -45,7 +44,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
                 .gap(metrics::n(5))
                 .child(
                     ui::secondary(
-                        t,
+                        k,
                         i18n::t("cloud.remove"),
                         "cloud/remove",
                         |s: &mut State| {
@@ -57,7 +56,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
                 )
                 .child(
                     ui::primary_tx(
-                        t,
+                        k,
                         i18n::t("cloud.sync_now"),
                         "cloud/sync",
                         !s.net_busy(),
@@ -74,7 +73,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
             s,
             "cloud",
             t,
-            ui::header(s, t, i18n::t("cloud.title"), None),
+            ui::header(s, t, k, i18n::t("cloud.title"), None),
             ui::body(items),
             None,
         );
@@ -101,12 +100,12 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
             .child(text(i18n::t("cloud.note")).font(BODY).color(t.muted).wrap()),
         token,
     ];
-    items.extend(ui::sync_notices(s, t));
+    items.extend(ui::sync_notices(s, t, k));
     if s.net.cloud_busy {
-        items.push(progress_card(s, t));
+        items.push(progress_card(s, t, k));
     }
     let mut footer = vec![ui::primary_tx(
-        t,
+        k,
         i18n::t("cloud.import"),
         "cloud/import",
         !s.net.cloud_busy && !s.net.cloud_token.text.trim().is_empty(),
@@ -114,7 +113,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
     )];
     if s.confirm_remove_cred {
         footer.push(ui::secondary(
-            t,
+            k,
             i18n::t("common.cancel"),
             "cloud/cancel",
             |s: &mut State| s.confirm_remove_cred = false,
@@ -124,7 +123,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
         s,
         "cloud",
         t,
-        ui::header(s, t, i18n::t("cloud.title"), None),
+        ui::header(s, t, k, i18n::t("cloud.title"), None),
         ui::body(items),
         Some(ui::footer(footer)),
     )
@@ -132,7 +131,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
 
 /// The "what is happening right now" card. A network round trip is invisible otherwise:
 /// the window looks frozen exactly when the user most needs to know it is working.
-fn progress_card(s: &State, t: &AppTheme) -> El {
+fn progress_card(s: &State, t: &AppTheme, k: &Kit) -> El {
     const SLOW_AFTER_SECS: i64 = 12;
     let seconds = s.net_elapsed();
     let label = s.net_label();
@@ -151,7 +150,7 @@ fn progress_card(s: &State, t: &AppTheme) -> El {
                 .w_full()
                 .gap(metrics::n(4))
                 .center_y()
-                .child(el().size(8.0, 8.0).radius(4.0).fill(t.brand))
+                .child(rune_kit::Spinner::new().size(14.0).color(t.brand).build(k))
                 .child(
                     text(label)
                         .font(CAPTION)

@@ -9,13 +9,14 @@
 //! has no second screen to read, so the option is hidden there.
 
 use rune::{col, el, El};
+use rune_kit::Kit;
 
 use crate::i18n;
 use crate::model::{ScanPhase, ScanTarget, State};
 use crate::theme::AppTheme;
 use crate::ui;
 
-pub fn scan(s: &State, t: &AppTheme) -> El {
+pub fn scan(s: &State, t: &AppTheme, k: &Kit) -> El {
     let title = match s.scan.target {
         ScanTarget::AddAccount => i18n::t("scan.title_add"),
         ScanTarget::GoogleTransfer => i18n::t("scan.title_google"),
@@ -28,14 +29,14 @@ pub fn scan(s: &State, t: &AppTheme) -> El {
     // running capture, or for a read the screen is about to leave, only narrated what the
     // moving frame already showed.
     if let ScanPhase::Error(key) = s.scan.phase {
-        body_items.push(ui::notice(t, i18n::t(key)));
+        body_items.push(ui::notice(t, k, i18n::t(key)));
     }
 
     ui::screen(
         s,
         "scan",
         t,
-        ui::header(s, t, title, None),
+        ui::header(s, t, k, title, None),
         ui::body(body_items),
         None,
     )

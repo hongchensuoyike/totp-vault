@@ -23,7 +23,6 @@ pub struct AppTheme {
     pub warn_soft: Color,
     pub danger: Color,
     pub danger_soft: Color,
-    pub shadow: Color,
 }
 
 fn c(spec: &str) -> Color {
@@ -51,7 +50,6 @@ pub fn theme(dark: bool) -> AppTheme {
             warn_soft: c("#F5A524").alpha(0.16),
             danger: c("#FF6B6B"),
             danger_soft: c("#FF6B6B").alpha(0.13),
-            shadow: Color::BLACK.alpha(0.5),
         }
     } else {
         let brand = c("#128A54");
@@ -73,7 +71,6 @@ pub fn theme(dark: bool) -> AppTheme {
             warn_soft: c("#F5A524").alpha(0.18),
             danger: c("#C23845"),
             danger_soft: c("#C23845").alpha(0.09),
-            shadow: Color::BLACK.alpha(0.10),
         }
     }
 }
@@ -95,15 +92,54 @@ pub fn kit(dark: bool) -> Kit {
     kit.c.text_base = t.text;
     kit.c.text_muted = t.muted;
     kit.c.text_faint = t.faint;
+    kit.c.text_strong = t.text;
+    kit.c.text_weak = t.muted;
     kit.c.icon_base = t.text;
     kit.c.icon_muted = t.muted;
+    kit.c.icon_faint = t.faint;
+    kit.c.icon_weaker = t.faint;
     kit.c.border_muted = t.line;
     kit.c.border_base = t.line_strong;
+    kit.c.border_weak = t.line;
+    kit.c.border_hover = t.line_strong;
+    kit.c.border_active = t.brand;
+    kit.c.border_focus = t.brand;
     kit.c.bg_accent = t.brand;
     kit.c.text_accent = t.brand;
     kit.c.icon_accent = t.brand;
+    kit.c.bg_button_neutral = t.surface;
+    kit.c.bg_icon_button_contrast = t.brand;
+    kit.c.submit_fg = t.on_brand;
+    kit.c.submit_icon = t.on_brand;
     kit.c.knob_on = t.on_brand;
-    kit.c.border_focus = t.brand;
+    kit.c.scrim = Color::BLACK.alpha(0.45);
+    kit.c.surface_base = t.surface_2;
+    kit.c.surface_weak = t.surface_2;
+    kit.c.surface_raised = t.surface;
+    kit.c.surface_raised_base = t.surface;
+    kit.c.surface_disabled = t.surface_2;
+    kit.c.surface_float = t.surface;
+    kit.c.std_border = t.line_strong;
+    kit.c.std_icon = t.muted;
+    kit.c.std_icon_strong = t.text;
+    kit.c.std_text = t.text;
+    let state = |bg: Color, fg: Color, border: Color| rune_kit::StateColors {
+        bg,
+        fg,
+        border,
+        icon: fg,
+    };
+    kit.c.success = state(t.ok.alpha(0.16), t.ok, t.ok.alpha(0.35));
+    kit.c.warning = state(t.warn_soft, t.warn, t.warn.alpha(0.35));
+    kit.c.danger = state(t.danger_soft, t.danger, t.danger.alpha(0.35));
+    kit.c.info = state(t.brand_soft, t.brand, t.brand.alpha(0.35));
+    kit.radius = rune_kit::Radius {
+        xs: 6.0,
+        sm: 8.0,
+        md: 12.0,
+        lg: 14.0,
+        xl: 16.0,
+    };
     kit
 }
 

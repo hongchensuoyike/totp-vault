@@ -35,7 +35,7 @@ hot = ["rune/hot"]
 winresource = "0.1.34"
 
 [dependencies]
-rune-kit = { path = "../rune/crates/rune-kit", default-features = false }
+rune-kit = { path = "../rune/crates/rune-kit", default-features = false, features = ["menu", "extra-widgets"] }
 totpvault-totp = { version = "1.0.0", path = "crates/totp" }
 totpvault-vault = { version = "1.0.0", path = "crates/vault" }
 totpvault-qrimg = { version = "1.0.0", path = "crates/qrimg" }

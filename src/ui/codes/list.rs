@@ -1,29 +1,18 @@
 use super::*;
+use rune_kit::{IconButton, IconButtonVariant, Menu, MenuItem, Placement};
 
 pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
-    // The kit's clear button paints a hover fill, which sat flush against the field's border.
-    // This copy has no background: clearing the query removes it at once, and that vanishing
-    // icon is the interaction's feedback. The negative margin centres the glyph 8 points in,
-    // matching the leading search icon.
-    let clear = row()
-        .key("action")
-        .role("button")
-        .label(i18n::t("codes.clear_search"))
-        .size(28.0, 28.0)
-        .center()
-        .mr(-metrics::n(3))
-        .on_press(|s: &mut State| s.search.clear())
-        .child(
-            icon(k.glyph.clear, 16.0)
-                .color(k.c.icon_muted)
-                .a11y_hidden()
-                .role("presentation"),
-        );
-    let mut search = TextInput::new(&s.search)
+    let search = TextInput::new(&s.search)
         .placeholder(i18n::t("codes.search"))
         .width(None)
         .height(metrics::FIELD_H)
         .leading_icon(k.glyph.search)
+        .clear_button()
+        .clear_button_label(i18n::t("codes.clear_search"))
+        .on_action(|s: &mut State, tx: &mut Tx| {
+            s.search.clear();
+            tx.instant();
+        })
         .on_edit(|s: &mut State| &mut s.search)
         .on_key(|s: &mut State, ev: &KeyEvent, tx: &mut Tx| {
             if ev.key == Key::Escape && !s.search.text.is_empty() {
@@ -34,9 +23,6 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
                 false
             }
         });
-    if !s.search.text.is_empty() {
-        search = search.trailing(clear);
-    }
     // The title bar is gone: the top of this screen is the search field itself. The
     // field keeps the page inset above and below it, and the row sizes itself around
     // it so those two spaces stay equal.
@@ -58,20 +44,13 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
         )
         .child(
             // Same camera screen the add page opens; a scanned code lands on the form.
-            row()
-                .key("codes/scan")
-                .role("button")
+            IconButton::from_el(icons::scan(20.0, t.muted))
+                .variant(IconButtonVariant::Outline)
+                .size_px(44.0, 44.0)
                 .label(i18n::t("codes.scan"))
-                .focusable(true)
-                .size(44.0, 44.0)
-                .radius(k.radius.md)
-                .center()
-                .fill(t.surface)
-                .border(1.0, t.line)
-                .hover(t.surface_2)
-                .press_scale(0.96)
                 .on_press(|s: &mut State| s.open_scan(ScanTarget::AddAccount))
-                .child(icons::scan(20.0, t.muted)),
+                .build(k)
+                .key("codes/scan"),
         );
     let visible = s.visible();
     let mut items: Vec<El> = Vec::new();
@@ -98,7 +77,14 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
     for e in visible {
         items.push(card(s, t, k, e, now));
     }
-    ui::screen(s, "codes", t, head, ui::body_flush(items), Some(nav(s, t)))
+    ui::screen(
+        s,
+        "codes",
+        t,
+        head,
+        ui::body_flush(items),
+        Some(nav(s, t, k)),
+    )
 }
 
 fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
@@ -245,16 +231,11 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
                                         .max_w(150.0)
                                 })),
                         )
-                        .child(
-                            row()
-                                .key(format!("{key}/menu"))
-                                .role("button")
+                        .child({
+                            let menu_button = IconButton::from_el(icons::dots(16.0, t.faint))
+                                .variant(IconButtonVariant::GhostMuted)
+                                .size_px(28.0, 28.0)
                                 .label(format!("{} {}", i18n::t("edit.title"), e.plain.name))
-                                .focusable(true)
-                                .size(28.0, 28.0)
-                                .radius(8.0)
-                                .center()
-                                .hover(t.surface_2)
                                 .on_press(move |s: &mut State| {
                                     s.swipe = None;
                                     s.menu_key = if s.menu_key.as_deref() == Some(id_menu.as_str())
@@ -264,8 +245,15 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
                                         Some(id_menu.clone())
                                     };
                                 })
-                                .child(icons::dots(16.0, t.faint)),
-                        ),
+                                .build(k)
+                                .key(format!("{key}/menu"));
+                            let menu_key = format!("code/{}/menu", e.key);
+                            let menu_open = s.menu_key.as_deref() == Some(e.key.as_str());
+                            Menu::new(menu_key)
+                                .trigger(menu_button)
+                                .open(menu_open)
+                                .build_trigger(k)
+                        }),
                 )
                 .child(
                     row()
@@ -274,6 +262,7 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
                         .center_y()
                         .child(text(shown).font(CODE).color(t.text).grow(1.0))
                         .child(ui::countdown_ring(
+                            k,
                             left as f32,
                             period,
                             34.0,
@@ -363,35 +352,22 @@ fn settle_card_swipe(s: &mut State, key: &str, at: f32) {
     }
 }
 
-fn menu_action<F>(t: &AppTheme, key: &str, label: &str, on: F) -> El
-where
-    F: Fn(&mut State, &mut rune::Tx) + 'static,
-{
-    row()
-        .key(key)
-        .role("button")
-        .label(label.to_string())
-        .focusable(true)
-        .w(180.0)
-        .min_h(36.0)
-        .px(metrics::n(5))
-        .radius(8.0)
-        .center_y()
-        .hover(t.surface_2)
-        .on_press(on)
-        .child(text(label.to_string()).font(LABEL).color(t.text).truncate())
-}
-
-/// A card's menu, hung under its `⋯` button. It lives at the root of the view so the scrim
-/// behind it can cover the whole window: a press anywhere else closes it.
-pub fn menu(t: &AppTheme, key: &str) -> El {
+/// The card's menu, built on the kit `Menu` overlay: it owns the scrim, focus trap,
+/// placement under the `⋯` trigger, keyboard navigation and dismissal.
+pub fn menu_overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
+    let Some(key) = s.menu_key.as_deref() else {
+        return;
+    };
     let open_edit = {
         let id = key.to_string();
-        move |s: &mut State, _tx: &mut rune::Tx| begin_edit(s, &id)
+        move |s: &mut State| {
+            s.menu_key = None;
+            begin_edit(s, &id);
+        }
     };
     let ask_uri = {
         let id = key.to_string();
-        move |s: &mut State, _tx: &mut rune::Tx| {
+        move |s: &mut State| {
             s.confirm_uri = Some(id.clone());
             s.menu_key = None;
         }
@@ -399,42 +375,32 @@ pub fn menu(t: &AppTheme, key: &str) -> El {
     let delete = {
         let id = key.to_string();
         move |s: &mut State, tx: &mut rune::Tx| {
+            s.menu_key = None;
             s.soft_delete(&id, tx.clock());
             s.persist_or_report(Some(tx.clock()));
         }
     };
-    col()
-        .key("sheet/menu-panel")
-        .gap(metrics::n(1))
-        .padding(metrics::n(4))
-        .radius(14.0)
-        .fill(t.surface)
-        .border(1.0, t.line_strong)
-        .shadow(6.0, 18.0, t.shadow)
-        // Swallow presses on the panel's own padding so they don't reach the scrim.
-        .on_background_press(|_: &mut State| {})
-        .child(menu_action(
-            t,
-            "code/edit",
-            i18n::t("edit.title"),
-            open_edit,
-        ))
-        .child(menu_action(
-            t,
-            "code/uri",
-            i18n::t("codes.copy_uri"),
-            ask_uri,
-        ))
-        .child(menu_action(
-            t,
-            "code/delete",
-            i18n::t("common.delete"),
-            delete,
-        ))
-        .anchored(
-            format!("code/{key}/menu"),
-            rune::Side::Bottom,
-            rune::Align::End,
-            6.0,
+    Menu::new(format!("code/{key}/menu"))
+        .placement(Placement::BottomEnd)
+        .gutter(6.0)
+        .min_width(180.0)
+        .open(true)
+        .on_close(|s: &mut State| s.menu_key = None)
+        .item(
+            MenuItem::new(i18n::t("edit.title"))
+                .key("code/edit")
+                .on_select(open_edit),
         )
+        .item(
+            MenuItem::new(i18n::t("codes.copy_uri"))
+                .key("code/uri")
+                .on_select(ask_uri),
+        )
+        .item(
+            MenuItem::new(i18n::t("common.delete"))
+                .key("code/delete")
+                .danger(true)
+                .on_select_tx(delete),
+        )
+        .build_overlay(k, layer);
 }

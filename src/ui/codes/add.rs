@@ -4,6 +4,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
     let header = ui::header(
         s,
         t,
+        k,
         if editing {
             i18n::t("edit.title")
         } else {
@@ -67,10 +68,10 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
     );
     let mut items = vec![secret, issuer, name];
     if name_required {
-        items.push(ui::notice(t, i18n::t("add.name_required")).key("add/notice"));
+        items.push(ui::notice(t, k, i18n::t("add.name_required")).key("add/notice"));
     }
     if let Some(err) = error {
-        items.push(ui::notice(t, err).key("add/notice"));
+        items.push(ui::notice(t, k, err).key("add/notice"));
     }
     // The screen scan runs off-thread and may move the window out of the way. Keep its step
     // on the form so the wait has a visible reason and the retry never looks like a restart.
@@ -80,7 +81,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
         _ => None,
     };
     if let Some(key) = screen_step {
-        items.push(ui::status(t, i18n::t(key)).key("add/screen-hint"));
+        items.push(ui::status(t, k, i18n::t(key)).key("add/screen-hint"));
     }
     if !editing {
         let mut import = col()
@@ -93,7 +94,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
         // button would mostly answer "no QR image on the clipboard".
         if !s.mobile {
             import = import.child(ui::secondary_tx(
-                t,
+                k,
                 Some(icons::clipboard(18.0, t.muted)),
                 i18n::t("add.from_clipboard"),
                 "add/from-clipboard",
@@ -111,7 +112,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
             ));
         }
         import = import.child(ui::secondary_tx(
-            t,
+            k,
             Some(icons::picture(18.0, t.muted)),
             i18n::t("add.from_file"),
             "add/from-file",
@@ -138,7 +139,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
         // there. The handler accepts both a single-account URI and a Google migration code.
         if crate::model::screen_scan_supported() {
             import = import.child(ui::secondary_tx(
-                t,
+                k,
                 Some(icons::screen(18.0, t.muted)),
                 i18n::t("scan.from_screen"),
                 "add/from-screen",
@@ -151,7 +152,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
             ));
         }
         import = import.child(ui::secondary_tx(
-            t,
+            k,
             Some(icons::camera(18.0, t.muted)),
             i18n::t("add.scan"),
             "add/qr",
@@ -162,7 +163,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
     let footer_items: Vec<El> = if editing {
         vec![
             ui::primary(
-                t,
+                k,
                 i18n::t("common.save"),
                 save_key,
                 true,
@@ -171,7 +172,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
                 },
             ),
             ui::danger_tx(
-                t,
+                k,
                 i18n::t("common.delete"),
                 "edit/delete",
                 |s: &mut State, tx: &mut rune::Tx| {
@@ -185,7 +186,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
         ]
     } else {
         vec![ui::primary_tx(
-            t,
+            k,
             i18n::t("common.save"),
             save_key,
             true,

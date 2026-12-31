@@ -1,9 +1,9 @@
 use super::*;
 
-pub fn backup(s: &State, t: &AppTheme) -> El {
+pub fn backup(s: &State, t: &AppTheme, k: &Kit) -> El {
     let mut items: Vec<El> = Vec::new();
     if let Some(msg) = s.net.sync_message {
-        items.push(ui::notice(t, i18n::t(msg)));
+        items.push(ui::notice(t, k, i18n::t(msg)));
     }
     let can_export = !s.entries.is_empty();
 
@@ -26,7 +26,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
         )
         .child(if can_export {
             ui::secondary_tx(
-                t,
+                k,
                 None,
                 i18n::t("backup.same_export"),
                 "backup/same-export",
@@ -34,7 +34,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
             )
         } else {
             ui::primary_tx(
-                t,
+                k,
                 i18n::t("backup.same_export"),
                 "backup/same-export",
                 false,
@@ -42,12 +42,13 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
             )
         });
     if s.transfer.qr.is_some() {
-        same = same.child(transfer_card(s, t));
+        same = same.child(transfer_card(s, t, k));
     }
     items.push(same);
     if s.transfer.qr.is_some() && s.transfer.skipped > 0 {
         items.push(ui::notice(
             t,
+            k,
             i18n::plural!("backup.skipped", s.transfer.skipped),
         ));
     }
@@ -70,7 +71,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
         )
         .child(if can_export {
             ui::secondary_tx(
-                t,
+                k,
                 None,
                 i18n::t("backup.google_export"),
                 "backup/google-export",
@@ -78,7 +79,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
             )
         } else {
             ui::primary_tx(
-                t,
+                k,
                 i18n::t("backup.google_export"),
                 "backup/google-export",
                 false,
@@ -86,14 +87,15 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
             )
         });
     if s.transfer.google_export.qr.is_some() {
-        google = google.child(google_card(s, t));
+        google = google.child(google_card(s, t, k));
     }
     items.push(google);
     if let Some(err) = s.transfer.google_export.error {
-        items.push(ui::notice(t, i18n::t(err)));
+        items.push(ui::notice(t, k, i18n::t(err)));
     } else if s.transfer.google_export.qr.is_some() && s.transfer.google_export.skipped() > 0 {
         items.push(ui::notice(
             t,
+            k,
             i18n::plural!("backup.skipped", s.transfer.google_export.skipped()),
         ));
     }
@@ -102,7 +104,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
         s,
         "backup",
         t,
-        ui::header(s, t, i18n::t("backup.title"), None),
+        ui::header(s, t, k, i18n::t("backup.title"), None),
         ui::body(items),
         None,
     )
@@ -132,7 +134,7 @@ fn settle_qr_swipe(s: &mut State, key: &'static str, dx: f32) {
 /// The same-app transfer: one plaintext symbol per batch, paged by hand because the
 /// other device captures each frame as a screenshot. Auto-rotation would make that
 /// capture a reflex test.
-fn transfer_card(s: &State, t: &AppTheme) -> El {
+fn transfer_card(s: &State, t: &AppTheme, k: &Kit) -> El {
     let Some(px) = &s.transfer.qr else {
         return col();
     };
@@ -197,6 +199,7 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
         );
     if s.transfer.qr_frames.len() > 1 {
         card = card.child(qr_nav_row(
+            k,
             t,
             "backup",
             s.transfer.qr_index,
@@ -226,7 +229,7 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
 }
 
 /// Google Authenticator-compatible branch. Same plaintext warning, different format.
-fn google_card(s: &State, t: &AppTheme) -> El {
+fn google_card(s: &State, t: &AppTheme, k: &Kit) -> El {
     let Some(px) = &s.transfer.google_export.qr else {
         return col();
     };
@@ -291,6 +294,7 @@ fn google_card(s: &State, t: &AppTheme) -> El {
         );
     if s.transfer.google_export.batches.len() > 1 {
         card = card.child(qr_nav_row(
+            k,
             t,
             "backup/google",
             s.transfer.google_export.index,
@@ -320,6 +324,7 @@ fn google_card(s: &State, t: &AppTheme) -> El {
 }
 
 fn qr_nav_row(
+    k: &Kit,
     t: &AppTheme,
     prefix: &str,
     index: usize,
@@ -332,30 +337,23 @@ fn qr_nav_row(
         .w_full()
         .gap(metrics::n(5))
         .center()
-        .child(qr_nav(t, "‹", &format!("{prefix}/qr-prev"), on_prev))
+        .child(qr_nav(k, t, "‹", &format!("{prefix}/qr-prev"), on_prev))
         .child(
             text(format!("{} / {}", index + 1, total))
                 .key(format!("{prefix}/qr-page"))
                 .font(LABEL)
                 .color(t.text),
         )
-        .child(qr_nav(t, "›", &format!("{prefix}/qr-next"), on_next))
+        .child(qr_nav(k, t, "›", &format!("{prefix}/qr-next"), on_next))
 }
 
-fn qr_nav(t: &AppTheme, label: &str, key: &str, on: impl Fn(&mut State) + 'static) -> El {
-    row()
+fn qr_nav(k: &Kit, _t: &AppTheme, label: &str, key: &str, on: impl Fn(&mut State) + 'static) -> El {
+    Button::new(label)
+        .variant(ButtonVariant::Neutral)
+        .control_size(ControlSize::Large)
+        .on_press(on)
+        .build(k)
         .key(key)
-        .role("button")
-        .label(label.to_string())
-        .focusable(true)
         .h(38.0)
         .px(metrics::n(7))
-        .radius(10.0)
-        .center()
-        .fill(t.surface_2)
-        .border(1.0, t.line_strong)
-        .hover(t.surface)
-        .motion(motion::SNAPPY)
-        .on_press(on)
-        .child(text(label.to_string()).font(LABEL).color(t.text))
 }

@@ -2,6 +2,7 @@
 //! page shell. No business logic, no IO.
 
 use rune::{col, el, row, text, El, TextCase, Transition};
+use rune_kit::{Divider, Kit};
 
 use super::{icon_button, icons, HEADING, MICRO};
 use crate::model::State;
@@ -15,7 +16,13 @@ pub fn section(t: &AppTheme, label: impl Into<String>) -> El {
         .text_case(TextCase::Uppercase)
 }
 
-pub fn header(s: &State, t: &AppTheme, title: impl Into<String>, trailing: Option<El>) -> El {
+pub fn header(
+    s: &State,
+    t: &AppTheme,
+    k: &Kit,
+    title: impl Into<String>,
+    trailing: Option<El>,
+) -> El {
     // The bar itself keeps its layout height; only its content is shifted, so a
     // vertical tweak cannot push the scrollable body out of place.
     let mut content = row()
@@ -28,7 +35,7 @@ pub fn header(s: &State, t: &AppTheme, title: impl Into<String>, trailing: Optio
         .offset(0.0, s.top_content_y());
     if s.screen.has_back() {
         content = content.child(icon_button(
-            t,
+            k,
             icons::back(18.0, t.text),
             "header/back",
             crate::i18n::t("common.back"),
@@ -167,8 +174,8 @@ pub fn card(t: &AppTheme) -> El {
         .border(1.0, t.line)
 }
 
-pub fn divider(t: &AppTheme) -> El {
-    el().w_full().h(1.0).fill(t.line)
+pub fn divider(k: &Kit) -> El {
+    Divider::horizontal().build(k)
 }
 
 fn page(name: &'static str, t: &AppTheme, header: Option<El>, body: El, footer: Option<El>) -> El {

@@ -37,19 +37,6 @@ pub fn back(size: f32, c: Color) -> El {
     )
 }
 
-pub fn chevron(size: f32, c: Color) -> El {
-    stroke(
-        vec![
-            [size * 0.35, size * 0.25],
-            [size * 0.65, size * 0.5],
-            [size * 0.35, size * 0.75],
-        ],
-        size,
-        1.8,
-        c,
-    )
-}
-
 pub fn plus(size: f32, c: Color) -> El {
     stack(
         vec![

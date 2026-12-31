@@ -94,10 +94,10 @@ fn the_search_clear_button_empties_the_query() {
     settle(&mut r);
     assert_eq!(r.state.visible().len(), 1);
     assert!(
-        r.presented("codes/search-input/trailing/action").is_some(),
+        r.presented("codes/search-input/action").is_some(),
         "typing must show the clear button"
     );
-    tap(&mut r, "codes/search-input/trailing/action");
+    tap(&mut r, "codes/search-input/action");
     assert!(
         r.state.search.text.is_empty(),
         "the clear button must empty the query"
@@ -105,7 +105,7 @@ fn the_search_clear_button_empties_the_query() {
     assert!(r.state.search.focused, "clearing keeps the field focused");
     assert_eq!(r.state.visible().len(), 3, "the full list comes back");
     assert!(
-        r.find("codes/search-input/trailing/action").is_none(),
+        r.find("codes/search-input/action").is_none(),
         "the clear button hides once the query is empty"
     );
 }
@@ -271,8 +271,8 @@ fn the_card_menu_closes_on_a_press_outside_it() {
     let key = fixture_key(0);
     let mut r = rt(State::with_fixtures());
     tap(&mut r, &format!("code/{key}/menu"));
-    assert_eq!(r.state.menu_key, Some(key));
-    assert!(r.find("sheet/menu-panel").is_some());
+    assert_eq!(r.state.menu_key, Some(key.clone()));
+    assert!(r.find(&format!("code/{key}/menu-menu")).is_some());
 
     // Empty space under the list, far from the panel and from any card.
     r.pointer_down(20.0, 640.0);
@@ -283,7 +283,7 @@ fn the_card_menu_closes_on_a_press_outside_it() {
         r.state.menu_key.is_none(),
         "a press outside dismisses the menu"
     );
-    assert!(r.find("sheet/menu-panel").is_none());
+    assert!(r.find(&format!("code/{key}/menu-menu")).is_none());
 }
 
 #[test]

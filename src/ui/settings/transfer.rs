@@ -3,7 +3,7 @@ use super::*;
 /// Import accounts from a Google Authenticator transfer QR. The scanned payload is a
 /// preview; nothing is written until the user confirms. Desktop has no camera, so the
 /// screenshot arrives through the clipboard just like the TQ1 restore frames do.
-pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
+pub fn import_google(s: &State, t: &AppTheme, k: &Kit) -> El {
     let g = &s.transfer.google_import;
     let mut items: Vec<El> = vec![
         col()
@@ -22,11 +22,11 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
                     .color(t.muted)
                     .wrap(),
             ),
-        ui::notice(t, i18n::t("google.warning")),
-        paste_google(t),
+        ui::notice(t, k, i18n::t("google.warning")),
+        paste_google(k, t),
     ];
     if let Some(err) = g.error {
-        items.push(ui::notice(t, i18n::t(err)));
+        items.push(ui::notice(t, k, i18n::t(err)));
     }
     if !g.accounts.is_empty() || g.skipped() > 0 {
         let summary = if g.batch_size > 0 {
@@ -77,7 +77,7 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
     }
     let ready = !g.accounts.is_empty() && s.vault.is_some();
     let footer = vec![ui::primary_tx(
-        t,
+        k,
         i18n::t("google.confirm"),
         "google/import",
         ready,
@@ -92,7 +92,7 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
         s,
         "google-import",
         t,
-        ui::header(s, t, i18n::t("google.title"), None),
+        ui::header(s, t, k, i18n::t("google.title"), None),
         ui::body(items),
         Some(ui::footer(footer)),
     )
@@ -100,7 +100,7 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
 
 /// Import accounts from this app's plaintext transfer QR. The payload carries complete
 /// records, so the preview can show exactly what will be written — no key, no guessing.
-pub fn import_transfer(s: &State, t: &AppTheme) -> El {
+pub fn import_transfer(s: &State, t: &AppTheme, k: &Kit) -> El {
     let tr = &s.transfer.import;
     let mut items: Vec<El> = vec![
         col()
@@ -119,11 +119,11 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
                     .color(t.muted)
                     .wrap(),
             ),
-        ui::notice(t, i18n::t("transfer.warning")),
-        paste_transfer(t),
+        ui::notice(t, k, i18n::t("transfer.warning")),
+        paste_transfer(k, t),
     ];
     if let Some(err) = tr.error {
-        items.push(ui::notice(t, i18n::t(err)));
+        items.push(ui::notice(t, k, i18n::t(err)));
     }
     if !tr.accounts.is_empty() || tr.skipped_duplicate > 0 {
         let summary = if tr.batch_size > 0 {
@@ -174,7 +174,7 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
     }
     let ready = !tr.accounts.is_empty() && s.vault.is_some();
     let footer = vec![ui::primary_tx(
-        t,
+        k,
         i18n::t("transfer.confirm"),
         "transfer/import",
         ready,
@@ -189,46 +189,28 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
         s,
         "transfer-import",
         t,
-        ui::header(s, t, i18n::t("transfer.title"), None),
+        ui::header(s, t, k, i18n::t("transfer.title"), None),
         ui::body(items),
         Some(ui::footer(footer)),
     )
 }
 
-fn paste_transfer(t: &AppTheme) -> El {
-    row()
-        .key("transfer/paste")
-        .role("button")
-        .label(i18n::t("transfer.paste"))
-        .focusable(true)
-        .w_full()
-        .h(46.0)
-        .radius(14.0)
-        .center()
-        .fill(t.surface)
-        .border(1.0, t.line_strong)
-        .hover(t.surface_2)
-        .press(t.line)
-        .motion(motion::SNAPPY)
-        .on_press(|s: &mut State| s.open_scan(ScanTarget::VaultTransfer))
-        .child(text(i18n::t("transfer.paste")).font(LABEL).color(t.text))
+fn paste_transfer(k: &Kit, _t: &AppTheme) -> El {
+    ui::secondary(
+        k,
+        i18n::t("transfer.paste"),
+        "transfer/paste",
+        |s: &mut State| s.open_scan(ScanTarget::VaultTransfer),
+    )
+    .min_h(46.0)
 }
 
-fn paste_google(t: &AppTheme) -> El {
-    row()
-        .key("google/paste")
-        .role("button")
-        .label(i18n::t("google.paste"))
-        .focusable(true)
-        .w_full()
-        .h(46.0)
-        .radius(14.0)
-        .center()
-        .fill(t.surface)
-        .border(1.0, t.line_strong)
-        .hover(t.surface_2)
-        .press(t.line)
-        .motion(motion::SNAPPY)
-        .on_press(|s: &mut State| s.open_scan(ScanTarget::GoogleTransfer))
-        .child(text(i18n::t("google.paste")).font(LABEL).color(t.text))
+fn paste_google(k: &Kit, _t: &AppTheme) -> El {
+    ui::secondary(
+        k,
+        i18n::t("google.paste"),
+        "google/paste",
+        |s: &mut State| s.open_scan(ScanTarget::GoogleTransfer),
+    )
+    .min_h(46.0)
 }

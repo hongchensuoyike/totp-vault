@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
+pub fn trash(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
     let mut items: Vec<El> = Vec::new();
     let trashed = s.trashed();
     if trashed.is_empty() {
@@ -45,6 +45,7 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
                         .w_full()
                         .gap(metrics::n(4))
                         .child(choice(
+                            k,
                             t,
                             i18n::t("trash.restore"),
                             can,
@@ -62,6 +63,7 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
                             },
                         ))
                         .child(choice(
+                            k,
                             t,
                             i18n::t("trash.purge"),
                             true,
@@ -80,7 +82,7 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
         s,
         "trash",
         t,
-        ui::header(s, t, i18n::t("trash.title"), None),
+        ui::header(s, t, k, i18n::t("trash.title"), None),
         ui::body(items),
         None,
     )

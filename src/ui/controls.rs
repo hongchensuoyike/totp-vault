@@ -1,203 +1,120 @@
 //! Buttons, rows and form controls built on rune-kit. Every control carries its key,
 //! role and accessible label so views only supply placement and behaviour.
 
-use rune::tok::motion;
-use rune::{row, text, El};
+use rune::{text, El};
+use rune_kit::{
+    Button, ButtonVariant, ControlSize, Field, IconButton, IconButtonVariant, Kit, ListRow,
+    TextInput,
+};
 
-use rune_kit::{Field, Kit, TextInput};
-
-use super::{icons, lighten, BODY, CAPTION, LABEL};
+use super::CAPTION;
 use crate::model::State;
 use crate::theme::{metrics, AppTheme};
 
-pub fn icon_button<F>(t: &AppTheme, icon: El, key: &str, label: impl Into<String>, on: F) -> El
+pub fn icon_button<F>(k: &Kit, icon: El, key: &str, label: impl Into<String>, on: F) -> El
 where
     F: Fn(&mut State) + 'static,
 {
-    row()
-        .key(key)
-        .role("button")
-        .label(label.into())
-        .focusable(true)
-        .size(34.0, 34.0)
-        .radius(17.0)
-        .center()
-        // A rest fill keeps the arrow readable against the page in both themes; hover
-        // lifts it one step instead of introducing the background on approach.
-        .fill(t.surface_2)
-        .border(1.0, t.line)
-        .hover(lighten(t.surface_2, t.dark))
-        .press(t.line_strong)
-        .motion(motion::SNAPPY)
+    IconButton::from_el(icon)
+        .variant(IconButtonVariant::Neutral)
+        .size_px(34.0, 34.0)
+        .label(label)
         .on_press(on)
-        .child(icon)
+        .build(k)
+        .key(key)
 }
 
-pub fn primary<F>(t: &AppTheme, label: impl Into<String>, key: &str, enabled: bool, on: F) -> El
+pub fn primary<F>(k: &Kit, label: impl Into<String>, key: &str, enabled: bool, on: F) -> El
 where
     F: Fn(&mut State) + 'static,
 {
-    let label = label.into();
-    let base = row()
+    Button::new(label)
+        .variant(ButtonVariant::Submit)
+        .control_size(ControlSize::ExtraLarge)
+        .disabled(!enabled)
+        .on_press(on)
+        .build(k)
         .key(key)
-        .role("button")
-        .label(label.clone())
-        .focusable(enabled)
         .w_full()
         .h(50.0)
-        .radius(15.0)
-        .center()
-        .motion(motion::SNAPPY)
-        .child(
-            text(label)
-                .font(LABEL)
-                .color(if enabled { t.on_brand } else { t.faint })
-                .truncate(),
-        );
-    if enabled {
-        base.fill(t.brand)
-            .hover(lighten(t.brand, t.dark))
-            .press_scale(0.985)
-            .on_press(on)
-    } else {
-        base.fill(t.surface_2).border(1.0, t.line)
-    }
 }
 
-pub fn primary_tx<F>(t: &AppTheme, label: impl Into<String>, key: &str, enabled: bool, on: F) -> El
+pub fn primary_tx<F>(k: &Kit, label: impl Into<String>, key: &str, enabled: bool, on: F) -> El
 where
     F: Fn(&mut State, &mut rune::Tx) + 'static,
 {
-    let label = label.into();
-    let base = row()
+    Button::new(label)
+        .variant(ButtonVariant::Submit)
+        .control_size(ControlSize::ExtraLarge)
+        .disabled(!enabled)
+        .on_press(on)
+        .build(k)
         .key(key)
-        .role("button")
-        .label(label.clone())
-        .focusable(enabled)
         .w_full()
         .h(50.0)
-        .radius(15.0)
-        .center()
-        .motion(motion::SNAPPY)
-        .child(
-            text(label)
-                .font(LABEL)
-                .color(if enabled { t.on_brand } else { t.faint })
-                .truncate(),
-        );
-    if enabled {
-        base.fill(t.brand)
-            .hover(lighten(t.brand, t.dark))
-            .press_scale(0.985)
-            .on_press(on)
-    } else {
-        base.fill(t.surface_2).border(1.0, t.line)
-    }
 }
 
-pub fn secondary<F>(t: &AppTheme, label: impl Into<String>, key: &str, on: F) -> El
+pub fn secondary<F>(k: &Kit, label: impl Into<String>, key: &str, on: F) -> El
 where
     F: Fn(&mut State) + 'static,
 {
-    let label = label.into();
-    row()
+    Button::new(label)
+        .variant(ButtonVariant::Neutral)
+        .control_size(ControlSize::ExtraLarge)
+        .on_press(on)
+        .build(k)
         .key(key)
-        .role("button")
-        .label(label.clone())
-        .focusable(true)
         .w_full()
         .h(44.0)
-        .radius(14.0)
-        .center()
-        .fill(t.surface)
-        .border(1.0, t.line_strong)
-        .hover(t.surface_2)
-        .press(t.line)
-        .motion(motion::SNAPPY)
-        .on_press(on)
-        .child(text(label).font(LABEL).color(t.text).truncate())
 }
 
 /// [`secondary`] for a handler that needs `Tx` (clipboard, file dialog, copy), with an
 /// optional leading icon.
-pub fn secondary_tx<F>(
-    t: &AppTheme,
-    icon: Option<El>,
-    label: impl Into<String>,
-    key: &str,
-    on: F,
-) -> El
+pub fn secondary_tx<F>(k: &Kit, icon: Option<El>, label: impl Into<String>, key: &str, on: F) -> El
 where
     F: Fn(&mut State, &mut rune::Tx) + 'static,
 {
-    let label = label.into();
-    let mut content = row().gap(metrics::n(4)).center_y();
+    let mut button = Button::new(label)
+        .variant(ButtonVariant::Neutral)
+        .control_size(ControlSize::ExtraLarge)
+        .on_press(on);
     if let Some(icon) = icon {
-        content = content.child(icon);
+        button = button.leading(icon);
     }
-    content = content.child(text(label.clone()).font(LABEL).color(t.text).truncate());
-    row()
-        .key(key)
-        .role("button")
-        .label(label.clone())
-        .focusable(true)
-        .w_full()
-        .h(44.0)
-        .radius(14.0)
-        .center()
-        .fill(t.surface)
-        .border(1.0, t.line_strong)
-        .hover(t.surface_2)
-        .press(t.line)
-        .motion(motion::SNAPPY)
-        .on_press(on)
-        .child(content)
+    button.build(k).key(key).w_full().h(44.0)
 }
 
-pub fn danger<F>(t: &AppTheme, label: impl Into<String>, key: &str, on: F) -> El
+pub fn danger<F>(k: &Kit, label: impl Into<String>, key: &str, on: F) -> El
 where
     F: Fn(&mut State) + 'static,
 {
-    let label = label.into();
-    row()
+    Button::new(label)
+        .variant(ButtonVariant::Danger)
+        .control_size(ControlSize::ExtraLarge)
+        .on_press(on)
+        .build(k)
         .key(key)
-        .role("button")
-        .label(label.clone())
-        .focusable(true)
         .w_full()
         .h(44.0)
-        .radius(14.0)
-        .center()
-        .fill(t.danger_soft)
-        .hover(t.danger.alpha(0.2))
-        .motion(motion::SNAPPY)
-        .on_press(on)
-        .child(text(label).font(LABEL).color(t.danger).truncate())
 }
 
 /// Like danger, but for a handler that needs Tx (a failed write shows its toast).
-pub fn danger_tx<F>(t: &AppTheme, label: impl Into<String>, key: &str, on: F) -> El
+pub fn danger_tx<F>(k: &Kit, label: impl Into<String>, key: &str, on: F) -> El
 where
     F: Fn(&mut State, &mut rune::Tx) + 'static,
 {
-    let label = label.into();
-    row()
+    Button::new(label)
+        .variant(ButtonVariant::Danger)
+        .control_size(ControlSize::ExtraLarge)
+        .on_press(on)
+        .build(k)
         .key(key)
-        .role("button")
-        .label(label.clone())
-        .focusable(true)
         .w_full()
         .h(44.0)
-        .radius(14.0)
-        .center()
-        .fill(t.danger_soft)
-        .hover(t.danger.alpha(0.2))
-        .motion(motion::SNAPPY)
-        .on_press(on)
-        .child(text(label).font(LABEL).color(t.danger).truncate())
 }
 
 pub fn nav_row<F>(
+    k: &Kit,
     t: &AppTheme,
     key: &str,
     title: impl Into<String>,
@@ -208,28 +125,14 @@ where
     F: Fn(&mut State) + 'static,
 {
     let title = title.into();
-    let mut right = row().gap(metrics::n(3)).center_y();
-    if let Some(value) = value {
-        right = right.child(text(value).font(CAPTION).color(t.muted).truncate());
-    }
-    right = right.child(icons::chevron(14.0, t.faint));
-    row()
+    let mut row = ListRow::new(title)
         .key(key)
-        .role("button")
-        .label(title.clone())
-        .focusable(true)
-        .w_full()
-        .min_h(46.0)
-        .gap(metrics::n(5))
-        .center_y()
-        .radius(10.0)
-        .px(metrics::n(1))
-        .hover(t.surface_2)
-        .press(t.line)
-        .motion(motion::SNAPPY)
-        .on_press(on)
-        .child(text(title).font(BODY).color(t.text).grow(1.0).truncate())
-        .child(right)
+        .control_size(ControlSize::Large)
+        .on_press(on);
+    if let Some(value) = value {
+        row = row.trailing_accessory(text(value).font(CAPTION).color(t.muted).truncate());
+    }
+    row.chevron().build(k)
 }
 
 pub fn input<S, F>(

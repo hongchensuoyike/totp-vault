@@ -53,23 +53,23 @@ fn status_note(s: &State) -> Option<&'static str> {
 
 /// First run: create the empty, keystore-only vault. On a device with a platform
 /// gate the OS must prove the user first; with no gate the button is the whole step.
-pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
+pub fn create(s: &State, t: &AppTheme, k: &Kit) -> El {
     let pending = s.gate_probe_pending();
     let mut items = vec![hero(t, "gate.setup_title")];
     if let Some(key) = status_note(s) {
         items.push(text(i18n::t(key)).font(BODY).color(t.muted).wrap());
     }
     if let Some(err) = s.gate.auth_error {
-        items.push(ui::notice(t, i18n::t(err)));
+        items.push(ui::notice(t, k, i18n::t(err)));
     }
     ui::screen(
         s,
         "gate-setup",
         t,
-        ui::header(s, t, i18n::t("app.title"), None),
+        ui::header(s, t, k, i18n::t("app.title"), None),
         ui::body(items),
         Some(ui::footer(vec![ui::primary(
-            t,
+            k,
             i18n::t("gate.start"),
             "gate/start",
             !pending,
@@ -83,7 +83,7 @@ pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
 
 /// Verify the gate on every launch and after every idle lock. The startup probe, not
 /// this page, decides whether a verification step exists at all.
-pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
+pub fn unlock(s: &State, t: &AppTheme, k: &Kit) -> El {
     let pending = s.gate_probe_pending();
     let available = s.platform_gate_available();
     let mut items = vec![hero(t, "gate.unlock_title")];
@@ -93,13 +93,13 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
         items.push(text(i18n::t(key)).font(BODY).color(t.muted).wrap());
     }
     if let Some(err) = s.gate.auth_error {
-        items.push(ui::notice(t, i18n::t(err)));
+        items.push(ui::notice(t, k, i18n::t(err)));
         // A missing key or an old/corrupt vault cannot be fixed by retrying the gate.
         // Offer an explicit reset, never an automatic wipe: a transient keychain
         // failure must not destroy local-only accounts.
         if matches!(err, "gate.no_key" | "unlock.error") {
             items.push(ui::secondary(
-                t,
+                k,
                 i18n::t("gate.clear_local"),
                 "gate/clear-local",
                 |s: &mut State| s.confirm_clear_data = true,
@@ -113,7 +113,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
     };
     let footer = (!pending).then(|| {
         ui::footer(vec![ui::primary(
-            t,
+            k,
             label,
             "gate/unlock",
             s.gate_prompt_idle(),
@@ -128,7 +128,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
         "unlock",
         t,
         // No title on the unlock screen; the badge and heading below carry the page.
-        ui::header(s, t, "", None),
+        ui::header(s, t, k, "", None),
         ui::body(items),
         footer,
     )
